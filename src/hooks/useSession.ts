@@ -92,13 +92,14 @@ export const useSession = () => {
     useEffect(() => { currentSongRef.current = currentSong; }, [currentSong]);
     useEffect(() => { currentTimeRef.current = persistedCurrentTime; }, [persistedCurrentTime]);
     useEffect(() => {
+        if (!isJoined) return;
         const syncLivePosition = () => {
             const position = getPlaybackPositionSnapshot();
             if (position.songId === currentSong?.id) currentTimeRef.current = position.position;
         };
         syncLivePosition();
         return subscribePlaybackPosition(syncLivePosition);
-    }, [currentSong?.id]);
+    }, [currentSong?.id, isJoined]);
     useEffect(() => { songsRef.current = songs; }, [songs]);
     useEffect(() => { isHostRef.current = isHost; }, [isHost]);
     useEffect(() => { stateVersionRef.current = stateVersion; }, [stateVersion]);
