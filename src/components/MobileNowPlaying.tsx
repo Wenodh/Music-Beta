@@ -668,7 +668,6 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                         sliderClassName={`w-full h-3 rounded-lg appearance-none cursor-pointer bg-white/10 ${
                                             effectiveVolume > 1.0 ? 'accent-amber-400' : 'accent-primary'
                                         }`}
-                                        valueClassName={`text-xl font-black ${effectiveVolume > 1.0 ? 'text-amber-400' : 'text-primary'}`}
                                     />
                                     <div className="flex justify-between text-[11px] font-bold text-gray-400 -mt-4 mb-6 px-1">
                                         <span>0%</span>
