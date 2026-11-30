@@ -49,7 +49,7 @@ jobs:
               echo "Error: RELEASE_KEY_BASE64 not found in secrets/vars. This is required for main branch builds."
               exit 1
             else
-              echo "Warning: RELEASE_KEY_BASE64 not found. This is expected for PRs or unsigned manual builds."
+              echo "Warning: RELEASE_KEY_BASE64 not found. This is expected for unsigned manual builds."
             fi
           fi
 
