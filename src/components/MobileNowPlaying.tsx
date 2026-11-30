@@ -1,3 +1,4 @@
+import { usePlaybackPosition } from '../hooks/usePlaybackPosition';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppSelector, useAppDispatch } from '../hooks/redux';
@@ -43,7 +44,9 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     onOpenSession
 }) => {
     const dispatch = useAppDispatch();
-    const { currentSong, isPlaying, currentTime, recommendations, songs, visualizerStyle, repeatMode, shuffle, playbackSpeed } = useAppSelector(state => state.musicPlayer);
+    const { currentSong, isPlaying, currentTime: persistedCurrentTime, recommendations, songs, visualizerStyle, repeatMode, shuffle, playbackSpeed } = useAppSelector(state => state.musicPlayer);
+    const playbackPosition = usePlaybackPosition();
+    const currentTime = playbackPosition.songId === currentSong?.id ? playbackPosition.position : persistedCurrentTime;
     const { favorites } = useAppSelector(state => state.library);
     const { theme } = useAppSelector(state => state.ui);
     const { isJoined } = useAppSelector(state => state.session);
