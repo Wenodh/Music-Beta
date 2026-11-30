@@ -75,9 +75,12 @@ export const DownloadManagerModal: React.FC<DownloadManagerModalProps> = ({ isOp
 
     const handleClearAll = async () => {
         if (window.confirm('Delete all local downloaded songs? This will NOT remove your favorites from Supabase.')) {
-            await deleteAllDownloads();
-            dispatch(setDownloadedIds([]));
+            // Stop active work before clearing storage so an in-flight download
+            // cannot repopulate IndexedDB after the clear operation.
             downloadManager.cancelQueue();
+            await deleteAllDownloads();
+            downloadManager.clearCompletedJobs();
+            dispatch(setDownloadedIds([]));
             dispatch(showToast({ message: 'All downloads deleted' }));
         }
     };
