@@ -358,7 +358,9 @@ export class MusicApiService {
                 this.metrics.deduplicatedRequests += 1;
             }
             const refreshPromise = existing && !existing.controller.signal.aborted
-                ? existing.promise
+                // Register the stale-while-revalidate caller as a consumer so another
+                // caller aborting cannot cancel the shared refresh out from under it.
+                ? this.waitForShared<T>(existing)
                 : this.fetchWithFallback<T>(pathAndQuery, { ...config, signal: undefined }, cacheKey, {
                     staleWhileRevalidate: true,
                     forceRefresh: true,
