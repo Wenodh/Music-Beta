@@ -1277,6 +1277,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             }
 
             const currentCrossfadeId = ++crossfadeRequestIdRef.current;
+            let resolvedInactive: HTMLAudioElement | null = null;
 
             try {
                 const url = await getSongUrl(next, true);
@@ -1284,17 +1285,18 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 if (!url) throw new Error('Next track has no playable source.');
 
                 const inactiveBuffer = activeBuffer === 'A' ? 'B' : 'A';
-                const resolvedInactive = prepareAudioForSource(inactiveBuffer, url);
+                resolvedInactive = prepareAudioForSource(inactiveBuffer, url);
+                const incomingAudio = resolvedInactive;
                 if (crossfadeRequestIdRef.current !== currentCrossfadeId) return;
-                resolvedInactive.src = url;
-                resolvedInactive.volume = 0;
-                crossfadeIncomingAudioRef.current = resolvedInactive;
+                incomingAudio.src = url;
+                incomingAudio.volume = 0;
+                crossfadeIncomingAudioRef.current = incomingAudio;
                 crossfadeOutgoingAudioRef.current = activeAudio;
                 crossfadeBaseVolumeRef.current = Math.min(1.0, Math.max(0, effectiveVolume));
-                await resolvedInactive.play();
+                await incomingAudio.play();
                 if (crossfadeRequestIdRef.current !== currentCrossfadeId) {
-                    resolvedInactive.pause();
-                    if (crossfadeIncomingAudioRef.current === resolvedInactive) crossfadeIncomingAudioRef.current = null;
+                    incomingAudio.pause();
+                    if (crossfadeIncomingAudioRef.current === incomingAudio) crossfadeIncomingAudioRef.current = null;
                     if (crossfadeOutgoingAudioRef.current === activeAudio) crossfadeOutgoingAudioRef.current = null;
                     return;
                 }
@@ -1309,7 +1311,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     if (crossfadeRequestIdRef.current !== currentCrossfadeId) {
                         if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
                         fadeIntervalRef.current = null;
-                        resolvedInactive.pause();
+                        incomingAudio.pause();
                         if (crossfadeOutgoingAudioRef.current === activeAudio) activeAudio.volume = crossfadeBaseVolumeRef.current;
                         if (crossfadeIncomingAudioRef.current === resolvedInactive) crossfadeIncomingAudioRef.current = null;
                         if (crossfadeOutgoingAudioRef.current === activeAudio) crossfadeOutgoingAudioRef.current = null;
@@ -1321,7 +1323,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     // Hardware volume scaled linearly during crossfade (booster gain is handled by audioEngine)
                     const baseVol = Math.min(1.0, Math.max(0, effectiveVolume));
                     activeAudio.volume = baseVol * (1 - progress);
-                    resolvedInactive.volume = baseVol * progress;
+                    incomingAudio.volume = baseVol * progress;
 
                     if (step >= steps) {
                         if (fadeIntervalRef.current) {
