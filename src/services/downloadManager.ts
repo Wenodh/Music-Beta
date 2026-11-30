@@ -592,10 +592,10 @@ export class DownloadManagerService {
                 await this.downloadSongBlobs(job, attemptController.signal);
                 return; // Success
             } catch (err: any) {
-                if (timedOut) {
-                    throw new Error('Download timed out after 120 seconds');
-                }
                 if (signal.aborted) throw new Error('Aborted');
+                if (timedOut) {
+                    err = new Error('Download timed out after 120 seconds');
+                }
                 lastError = err;
                 attempt++;
                 job.retryCount = attempt;
