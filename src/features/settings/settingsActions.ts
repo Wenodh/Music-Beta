@@ -79,7 +79,7 @@ export const fetchSettings = createAsyncThunk(
 
                 if (localUpdatedAt > cloudUpdatedAt) {
                     console.log('Local settings are newer than cloud, uploading local settings...');
-                    dispatch(uploadSettings() as any);
+                    await dispatch(uploadSettings() as any).unwrap();
                     return;
                 }
 
