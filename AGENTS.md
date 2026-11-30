@@ -88,3 +88,14 @@ All AI agents working on this project **must** adhere to the following rules:
    * If workflow conventions, architectural principles, directory guidelines, or rules change, update `AGENTS.md`.
 4. **No Unneeded Documents**: Prefer editing the existing canonical files over creating new documentation files. Only create separate sub-documents under `/docs` if there is a distinct, justified reason.
 5. **Preserve Integrity**: Prefer small, focused, non-breaking modifications. Keep existing code structure unless specifically directed otherwise by the user.
+
+
+## Strict Free-Only Tooling Policy (Non-Overridable)
+
+- Never use any paid, billable, metered, usage-based, or chargeable feature, service, API, execution environment, runner, or infrastructure for this project.
+- This restriction is absolute. It cannot be overridden by user approval, including explicit or later approval.
+- Always use a genuinely free alternative and verify that the specific operation is free before invoking it.
+- Never enable billing, upgrade a plan, start a paid trial, provision billable resources, or trigger usage that may incur charges.
+- If no verified free option exists, stop and explain the limitation. Do not proceed with a paid option.
+- Do not use Vercel paid sandboxes or billable execution features. Prefer local execution or verified free GitHub workflows within their free allowance.
+- Do not claim tests passed unless they were actually run. If a free execution environment is unavailable, report the verification gap clearly.
