@@ -1106,7 +1106,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 const position = Math.max(0, state.positionMs / 1000);
                 nativeDurationRef.current = duration;
                 nativePositionRef.current = position;
-                publishPlaybackPosition({ songId: state.mediaId, position, duration, playbackRate }, false);
+                publishPlaybackPosition({ songId: state.mediaId, position, duration, playbackRate: playbackSpeed }, false);
             } catch (error) {
                 console.warn('[Player] Could not read Media3 playback position:', error);
             } finally {
@@ -1147,7 +1147,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             window.clearInterval(timer);
             if (endedHandle) void endedHandle.remove();
         };
-    }, [currentSong?.id, dispatch, repeatMode, sleepTimerMode, songs, isSongRadioEnabled, recommendations]);
+    }, [currentSong?.id, dispatch, repeatMode, sleepTimerMode, songs, isSongRadioEnabled, recommendations, playbackSpeed]);
 
     // Throttle both persistence and Media Session bridge updates. Browsers only
     // need periodic position snapshots; sending one on every timeupdate is noisy.
