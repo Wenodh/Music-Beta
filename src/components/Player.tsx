@@ -866,7 +866,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     useEffect(() => {
         return () => {
             crossfadeRequestIdRef.current += 1;
-            if (fadeIntervalRef.current) window.clearInterval(fadeIntervalRef.current);
+            if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
             fadeIntervalRef.current = null;
             crossfadeIncomingAudioRef.current?.pause();
             crossfadeIncomingAudioRef.current = null;
