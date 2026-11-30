@@ -588,6 +588,7 @@ export class DownloadManagerService {
                 attemptController.abort();
             }, 120_000);
 
+            let retryDelayMs = 0;
             try {
                 await this.downloadSongBlobs(job, attemptController.signal);
                 return; // Success
@@ -606,14 +607,17 @@ export class DownloadManagerService {
                 }
 
                 if (attempt <= maxRetries) {
-                    const backoffMs = Math.pow(2, attempt) * 500 + Math.random() * 200;
+                    retryDelayMs = Math.pow(2, attempt) * 500 + Math.random() * 200;
                     job.error = `Retrying (${attempt}/${maxRetries})...`;
                     this.notifyListeners();
-                    await new Promise(res => setTimeout(res, backoffMs));
                 }
             } finally {
                 clearTimeout(timeoutId);
                 signal.removeEventListener('abort', abortFromQueue);
+            }
+
+            if (retryDelayMs > 0) {
+                await new Promise(res => setTimeout(res, retryDelayMs));
             }
         }
 
