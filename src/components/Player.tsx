@@ -587,6 +587,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             const isCacheValid = cached && (Date.now() - cached.timestamp < oneHour);
 
             const handleLoadedRecommendations = (songsList: Song[]) => {
+                // Ignore a late response from a track that is no longer selected;
+                // otherwise its radio suggestions could be appended to the new queue.
+                if (currentSongRef.current?.id !== currentSong.id) return;
                 dispatch(setRecommendations({ songId: currentSong.id, recommendations: songsList }));
 
                 // Song Radio infinite auto-replenishment:
