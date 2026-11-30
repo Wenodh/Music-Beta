@@ -55,6 +55,13 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
         onPreview(restoredValue);
     };
 
+    const accentClass = previewValue > 1
+        ? (orientation === 'vertical' ? 'accent-amber-500' : 'accent-amber-400')
+        : 'accent-primary';
+    const dynamicValueClassName = valueClassName || (orientation === 'vertical'
+        ? `text-[11px] font-black ${previewValue > 1 ? 'text-amber-500' : 'text-gray-600 dark:text-gray-300'}`
+        : `text-xl font-black ${previewValue > 1 ? 'text-amber-400' : 'text-primary'}`);
+
     const range = (
         <input
             type="range"
@@ -67,17 +74,18 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
             onPointerDown={() => { isInteractingRef.current = true; }}
             onPointerUp={commit}
             onPointerCancel={cancel}
+            onLostPointerCapture={commit}
             onKeyDown={() => { isInteractingRef.current = true; }}
             onKeyUp={commit}
             onBlur={commit}
-            className={sliderClassName}
+            className={`${sliderClassName || ''} ${accentClass}`}
         />
     );
 
     if (orientation === 'vertical') {
         return (
             <div className="h-36 flex flex-col items-center justify-between py-1 select-none">
-                <span className={valueClassName || 'text-[11px] font-black text-gray-600 dark:text-gray-300'}>
+                <span className={dynamicValueClassName}>
                     {Math.round(previewValue * 100)}%
                 </span>
                 {previewValue > 1 && (
@@ -103,7 +111,7 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
     return (
         <div className="relative mb-6 px-1">
             <div className="flex justify-end mb-1">
-                <span className={valueClassName || 'text-xl font-black text-primary'}>
+                <span className={dynamicValueClassName}>
                     {Math.round(previewValue * 100)}%
                 </span>
             </div>
