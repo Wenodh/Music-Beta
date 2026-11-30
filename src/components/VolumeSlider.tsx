@@ -33,13 +33,23 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
         setPreviewValue(nextValue);
     }, [value]);
 
+    const onPreviewRef = useRef(onPreview);
+    const committedValueRef = useRef(clampVolume(value));
+
+    // Keep cleanup pointed at the latest committed value and callback without
+    // making the unmount cleanup run on ordinary prop changes (e.g. mute).
+    useEffect(() => {
+        onPreviewRef.current = onPreview;
+        committedValueRef.current = clampVolume(value);
+    }, [onPreview, value]);
+
     // If the control disappears mid-drag, restore the last committed output.
     useEffect(() => () => {
         if (isInteractingRef.current) {
             isInteractingRef.current = false;
-            onPreview(clampVolume(value));
+            onPreviewRef.current(committedValueRef.current);
         }
-    }, [onPreview, value]);
+    }, []);
 
     const updatePreview = (rawValue: string) => {
         const nextValue = clampVolume(Number.parseFloat(rawValue));
