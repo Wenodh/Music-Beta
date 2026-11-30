@@ -5,6 +5,7 @@ import {
 } from '../services/playbackPositionStore';
 import {
     interpolatePlaybackPosition,
+    isPlaybackSnapshotStalled,
     MAX_PROGRESS_EXTRAPOLATION_MS,
 } from '../utils/playbackProgress';
 
@@ -30,10 +31,12 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
     const inputRef = useRef<HTMLInputElement>(null);
     const isScrubbingRef = useRef(false);
     const resumeAnimationRef = useRef<(() => void) | null>(null);
+    const isBufferingRef = useRef(false);
 
     useEffect(() => {
         let animationFrame: number | null = null;
         let anchor = {
+            songId: null as string | null,
             position: 0,
             duration: 0,
             playbackRate: 1,
@@ -60,7 +63,7 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
 
         const animate = (now: number) => {
             animationFrame = null;
-            if (!isPlaying || document.hidden || isScrubbingRef.current || !inputRef.current?.getClientRects().length) return;
+            if (!isPlaying || isBufferingRef.current || document.hidden || isScrubbingRef.current || !inputRef.current?.getClientRects().length) return;
 
             const elapsed = Math.max(0, now - anchor.timestamp);
             const position = interpolatePlaybackPosition(
@@ -79,7 +82,7 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
         };
 
         const startAnimation = () => {
-            if (!isPlaying || document.hidden || isScrubbingRef.current || !inputRef.current?.getClientRects().length || animationFrame !== null) return;
+            if (!isPlaying || isBufferingRef.current || document.hidden || isScrubbingRef.current || !inputRef.current?.getClientRects().length || animationFrame !== null) return;
             animationFrame = window.requestAnimationFrame(animate);
         };
 
@@ -88,11 +91,20 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
         const syncFromSnapshot = () => {
             const snapshot = getPlaybackPositionSnapshot();
             const matchesCurrentTrack = !songId || snapshot.songId === songId;
+            const now = performance.now();
+            const sameTrack = matchesCurrentTrack && anchor.songId === snapshot.songId;
+            isBufferingRef.current = isPlaying && sameTrack && isPlaybackSnapshotStalled(
+                anchor.position,
+                snapshot.position,
+                now - anchor.timestamp,
+                anchor.playbackRate,
+            );
             anchor = {
+                songId: matchesCurrentTrack ? snapshot.songId : null,
                 position: matchesCurrentTrack ? snapshot.position : 0,
                 duration: matchesCurrentTrack ? snapshot.duration : 0,
                 playbackRate: matchesCurrentTrack ? snapshot.playbackRate : 1,
-                timestamp: performance.now(),
+                timestamp: now,
             };
             writeProgress(anchor.position, anchor.duration);
             startAnimation();
