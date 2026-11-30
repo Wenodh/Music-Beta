@@ -306,6 +306,24 @@ export class DownloadManagerService {
     }
 
     /**
+     * Clears completed queue records after the corresponding offline files are deleted.
+     */
+    public clearCompletedJobs(): void {
+        let changed = false;
+        for (const [id, job] of Array.from(this.jobs.entries())) {
+            if (job.status === 'completed') {
+                this.jobs.delete(id);
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            this.persistQueue();
+            this.notifyListeners();
+        }
+    }
+
+    /**
      * Retries a failed download job.
      */
     public retryJob(songId: string): void {
@@ -688,6 +706,9 @@ export class DownloadManagerService {
                 console.warn('Failed to fetch artwork image blob, using fallback', e);
             }
         }
+
+        // Do not persist a job that was cancelled while artwork was loading.
+        if (signal.aborted) throw new Error('Aborted');
 
         // 3. Atomically Save to IndexedDB
         await saveSongOffline(job.song, audioBlob, imageBlob, job.qualityUsed);
