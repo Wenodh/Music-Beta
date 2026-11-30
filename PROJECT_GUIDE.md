@@ -810,3 +810,14 @@ To eliminate overlay stacking collisions:
 5. **Never Commit Secrets**: Do not write real Supabase secret keys, Google OAuth client secrets, or keystore passwords into code or documentation.
 6. **Keep Canonical Docs Synchronized**: When altering architecture, database schemas, or user workflows, you must update this document (`PROJECT_GUIDE.md`), `AGENTS.md`, `docs/DEVELOPER_GUIDE.md`, and `docs/USER_GUIDE.md`.
 7. **Verify Before Submitting**: Always execute `npm run build`, `npm run lint`, and `npm test` before pushing changes.
+
+
+## Strict Free-Only Tooling Policy (Non-Overridable)
+
+- Never use any paid, billable, metered, usage-based, or chargeable feature, service, API, execution environment, runner, or infrastructure for this project.
+- This restriction is absolute. It cannot be overridden by user approval, including explicit or later approval.
+- Always use a genuinely free alternative and verify that the specific operation is free before invoking it.
+- Never enable billing, upgrade a plan, start a paid trial, provision billable resources, or trigger usage that may incur charges.
+- If no verified free option exists, stop and explain the limitation. Do not proceed with a paid option.
+- Do not use Vercel paid sandboxes or billable execution features. Prefer local execution or verified free GitHub workflows within their free allowance.
+- Do not claim tests passed unless they were actually run. If a free execution environment is unavailable, report the verification gap clearly.
