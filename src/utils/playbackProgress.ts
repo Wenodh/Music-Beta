@@ -22,3 +22,25 @@ export const interpolatePlaybackPosition = (
 
     return safeDuration > 0 ? Math.min(safeDuration, estimated) : estimated;
 };
+
+/**
+ * Detects a stalled decoder from consecutive authoritative snapshots.
+ * A meaningful backward seek is not treated as buffering.
+ */
+export const isPlaybackSnapshotStalled = (
+    previousPosition: number,
+    nextPosition: number,
+    elapsedMs: number,
+    playbackRate: number,
+): boolean => {
+    if (!Number.isFinite(elapsedMs) || elapsedMs < 180) return false;
+
+    const safeRate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
+    const expectedAdvance = (elapsedMs / 1000) * safeRate;
+    if (expectedAdvance < 0.05) return false;
+
+    const actualAdvance = nextPosition - previousPosition;
+    if (actualAdvance < -0.05) return false;
+
+    return actualAdvance < expectedAdvance * 0.25;
+};
