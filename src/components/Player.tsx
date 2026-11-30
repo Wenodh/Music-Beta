@@ -2226,9 +2226,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                         orientation="vertical"
                                         onPreview={handleVolumePreview}
                                         onCommit={handleVolumeCommit}
-                                        sliderClassName={`w-24 h-2 rounded-lg cursor-pointer -rotate-90 origin-center ${
-                                            effectiveVolume > 1.0 ? 'accent-amber-500' : 'accent-primary'
-                                        }`}
+                                        sliderClassName="w-24 h-2 rounded-lg cursor-pointer -rotate-90 origin-center"
                                     />
                                 </div>
                             </div>
