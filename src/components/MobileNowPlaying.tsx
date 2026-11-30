@@ -15,6 +15,7 @@ import { playMusic, setCurrentTime, setPlaybackSpeed, setVisualizerStyle, nextSo
 import { toggleFavoriteCloud } from '../features/library/libraryActions';
 import { openPlaylistModal, setEqualizerOpen } from '../features/ui/uiSlice';
 import Visualizer from './Visualizer';
+import ProgressScrubber from './ProgressScrubber';
 import Lyrics from './Lyrics';
 import { QueueContent } from './QueueContent';
 import { useBackHandler } from '../hooks/useBackHandler';
@@ -134,7 +135,6 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     if (!currentSong) return null;
 
     const duration = parseFloat(currentSong.duration?.toString() || '0');
-    const progress = (currentTime / (duration || 1)) * 100;
 
     const formatTime = (time: number) => {
         const mins = Math.floor(time / 60);
@@ -316,13 +316,13 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
 
                             {/* Progress */}
                             <div className="w-full">
-                                <input
-                                    type="range"
-                                    min={0} max={100} step="0.1"
-                                    value={progress}
+                                <ProgressScrubber
                                     onChange={handleProgressChange}
-                                    className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-primary mb-3"
-                                    style={{ background: `linear-gradient(to right, ${theme.accentColor} 0%, ${theme.accentColor} ${progress}%, rgba(255,255,255,0.1) ${progress}%, rgba(255,255,255,0.1) 100%)` }}
+                                    trackColor="rgba(255,255,255,0.1)"
+                                    accentColor={theme.accentColor}
+                                    className="w-full h-1.5 rounded-full appearance-none cursor-pointer mb-3"
+                                    isPlaying={isPlaying}
+                                    songId={currentSong.id}
                                 />
                                 <div className="flex justify-between text-[10px] sm:text-xs font-bold text-gray-400 px-1">
                                     <span>{formatTime(currentTime)}</span>
