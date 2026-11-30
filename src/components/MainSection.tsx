@@ -96,9 +96,9 @@ const MainSection: React.FC = () => {
                     }
                 };
 
-                const fetchFeed = (url: string) => {
+                const fetchFeed = (url: string, staleWhileRevalidate = true) => {
                     const path = extractPath(url);
-                    return musicApiService.fetchWithFallback(path, { signal }, undefined, { staleWhileRevalidate: true });
+                    return musicApiService.fetchWithFallback(path, { signal }, undefined, { staleWhileRevalidate });
                 };
 
                 // Load the nine visible feed categories first. Featured-artist lookups
@@ -121,7 +121,7 @@ const MainSection: React.FC = () => {
                         if (signal.aborted) break;
                         const batch = artistsToFetch.slice(index, index + 2);
                         const batchResults = await Promise.allSettled(batch.map(name =>
-                            fetchFeed(`${sanitizedSearchArtist}${sanitizedSearchArtist.includes('?') ? '&' : '?'}query=${encodeURIComponent(name)}&limit=1`)
+                            fetchFeed(`${sanitizedSearchArtist}${sanitizedSearchArtist.includes('?') ? '&' : '?'}query=${encodeURIComponent(name)}&limit=1`, false)
                         ));
                         settled.push(...batchResults);
                     }
