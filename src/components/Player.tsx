@@ -965,7 +965,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
             const resolvedAudio = prepareAudioForSource(activeBuffer, songUrl);
             const previousPosition = getPlaybackPositionSnapshot();
-            const isSameTrack = previousPosition.songId === targetSongId;
+            const isSameTrack = Boolean(targetSongId && previousPosition.songId === targetSongId);
             publishPlaybackPosition({
                 songId: targetSongId || null,
                 // A newly selected track must not inherit the previous track's time
