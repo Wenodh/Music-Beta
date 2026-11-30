@@ -1,17 +1,15 @@
 import React from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
 import { playMusic } from '../features/musicplayer/musicPlayerSlice';
-import { addDownloadedId, removeDownloadedId } from '../features/library/librarySlice';
+import { removeDownloadedId } from '../features/library/librarySlice';
 import { toggleFavoriteCloud } from '../features/library/libraryActions';
 import { openPlaylistModal, showToast } from '../features/ui/uiSlice';
 import { LuHardDriveDownload, LuCircleCheck } from 'react-icons/lu';
-import { useState } from 'react';
-import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 import { motion } from 'framer-motion';
 import { IoAdd, IoHeart, IoHeartOutline } from 'react-icons/io5';
 import { Song } from '../types/music';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
-import { saveSongOffline, deleteOfflineSong } from '../utils/db';
+import { downloadManager } from '../services/downloadManager';
 
 interface SongsListProps {
     name: string;
@@ -39,9 +37,8 @@ const SongsList: React.FC<SongsListProps> = ({
     isSelectionMode
 }) => {
     const dispatch = useAppDispatch();
-    const { currentSong, isPlaying, downloadSettings, preferredQuality } = useAppSelector((state) => state.musicPlayer);
+    const { currentSong, isPlaying, preferredQuality } = useAppSelector((state) => state.musicPlayer);
     const { favorites, downloadedIds } = useAppSelector((state) => state.library);
-    const [isDownloading, setIsDownloading] = useState(false);
 
     const isFavorite = favorites.some(s => s.id === id);
     const isDownloaded = downloadedIds.includes(id);
@@ -77,63 +74,34 @@ const SongsList: React.FC<SongsListProps> = ({
     const handleDownload = async (e: React.MouseEvent) => {
         e.stopPropagation();
 
-        if (isDownloaded) {
-            try {
-                await deleteOfflineSong(id);
-                dispatch(removeDownloadedId(id));
-                dispatch(showToast({ message: 'Removed from downloads' }));
-            } catch (error) {
-                console.error('Failed to remove download', error);
-            }
-            return;
-        }
+        const songData: Song = {
+            id, name, primaryArtists: parsedArtists, duration,
+            image, downloadUrl, album
+        };
 
-        // Check for WiFi setting
-        if (downloadSettings.wifiOnly) {
-            const connection = (navigator as any).connection;
-            if (connection && connection.type && connection.type !== 'wifi') {
-                dispatch(showToast({ message: 'Download waiting for Wi-Fi' }));
+        try {
+            if (isDownloaded) {
+                await downloadManager.removeDownloadedSong(id);
+                dispatch(removeDownloadedId(id));
+                dispatch(showToast({ message: 'Removed from offline downloads' }));
                 return;
             }
-        }
 
-        let url = '';
-        if (Array.isArray(downloadUrl)) {
-            url = downloadUrl.find((d: any) => d.quality === preferredQuality)?.url ||
-                downloadUrl[downloadUrl.length - 1]?.url;
-        } else {
-            url = downloadUrl;
-        }
+            const added = await downloadManager.enqueueSong(songData, preferredQuality);
+            if (added) {
+                dispatch(showToast({ message: 'Added to download queue' }));
+                return;
+            }
 
-        if (!url) {
-            dispatch(showToast({ message: 'Download URL not available' }));
-            return;
-        }
-
-        setIsDownloading(true);
-        try {
-            // Fetch audio
-            const audioRes = await fetch(url);
-            const audioBlob = await audioRes.blob();
-
-            // Fetch image
-            const imageUrl = Array.isArray(image) ? image[image.length - 1]?.url : image;
-            const imageRes = await fetch(imageUrl);
-            const imageBlob = await imageRes.blob();
-
-            const songData: Song = {
-                id, name, primaryArtists: parsedArtists, duration,
-                image, downloadUrl, album
-            };
-
-            await saveSongOffline(songData, audioBlob, imageBlob);
-            dispatch(addDownloadedId(id));
-            dispatch(showToast({ message: 'Saved for offline' }));
+            const existingJob = downloadManager.getJob(id);
+            dispatch(showToast({
+                message: existingJob
+                    ? 'This song is already in the download queue'
+                    : 'This song is already downloaded'
+            }));
         } catch (error) {
-            console.error('Download failed', error);
-            dispatch(showToast({ message: 'Download failed' }));
-        } finally {
-            setIsDownloading(false);
+            console.error('Failed to update offline download', error);
+            dispatch(showToast({ message: 'Could not update offline download', type: 'error' }));
         }
     };
 
@@ -245,9 +213,7 @@ const SongsList: React.FC<SongsListProps> = ({
                         className={`p-1.5 sm:p-2 rounded-full transition-colors shrink-0 ${isDownloaded ? 'text-green-500' : 'text-gray-500 hover:text-primary hover:bg-primary/10 dark:hover:bg-red-900/20'}`}
                         aria-label={isDownloaded ? "Remove download" : "Download song"}
                     >
-                        {isDownloading ? (
-                            <AiOutlineLoading3Quarters className="animate-spin text-xs sm:text-sm" />
-                        ) : isDownloaded ? (
+                        {isDownloaded ? (
                             <LuCircleCheck size={15} className="sm:w-[18px] sm:h-[18px]" />
                         ) : (
                             <LuHardDriveDownload size={15} className="sm:w-[18px] sm:h-[18px]" />

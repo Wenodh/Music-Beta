@@ -90,6 +90,19 @@ describe('DownloadManagerService', () => {
             });
         });
 
+        it('falls back to music when downloadUrl is an empty array', () => {
+            const songWithFallback: Song = {
+                ...sampleSong2,
+                downloadUrl: [],
+                music: 'https://example.com/fallback-audio.mp3',
+            };
+
+            expect(manager.resolveAudioUrl(songWithFallback, '160kbps')).toEqual({
+                url: 'https://example.com/fallback-audio.mp3',
+                quality: '160kbps',
+            });
+        });
+
         it('supports single string downloadUrl', () => {
             const resolved = manager.resolveAudioUrl(sampleSong2, '160kbps');
             expect(resolved).toEqual({
@@ -113,6 +126,26 @@ describe('DownloadManagerService', () => {
     });
 
     describe('Enqueueing and Deduplication', () => {
+        it('marks stale completed jobs as failed when their offline file is missing', async () => {
+            localStorage.setItem('vibeon_download_queue_v1', JSON.stringify([{
+                id: sampleSong1.id,
+                song: sampleSong1,
+                status: 'completed',
+                progress: 100,
+                loadedBytes: 1024,
+                totalBytes: 1024,
+                addedAt: Date.now(),
+                completedAt: Date.now(),
+                retryCount: 0,
+            }]));
+
+            manager = new DownloadManagerService();
+            await manager.init();
+
+            expect(manager.getJob(sampleSong1.id)?.status).toBe('failed');
+            expect(manager.getJob(sampleSong1.id)?.error).toContain('Offline copy is missing');
+        });
+
         it('enqueues a song and calculates summary', async () => {
             global.fetch = vi.fn().mockImplementation(() => new Promise(() => {}));
 
