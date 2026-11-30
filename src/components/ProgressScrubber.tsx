@@ -60,7 +60,7 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
 
         const animate = (now: number) => {
             animationFrame = null;
-            if (!isPlaying || document.hidden || isScrubbingRef.current) return;
+            if (!isPlaying || document.hidden || isScrubbingRef.current || !inputRef.current?.getClientRects().length) return;
 
             const elapsed = Math.max(0, now - anchor.timestamp);
             const position = interpolatePlaybackPosition(
@@ -79,7 +79,7 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
         };
 
         const startAnimation = () => {
-            if (!isPlaying || document.hidden || isScrubbingRef.current || animationFrame !== null) return;
+            if (!isPlaying || document.hidden || isScrubbingRef.current || !inputRef.current?.getClientRects().length || animationFrame !== null) return;
             animationFrame = window.requestAnimationFrame(animate);
         };
 
