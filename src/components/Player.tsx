@@ -1679,6 +1679,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                 onChange={handleProgressChange}
                                 onClick={(event) => event.stopPropagation()}
                                 trackColor={uiTheme?.darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'}
+                                accentColor={uiTheme?.accentColor || 'var(--accent-color, #ef4444)'}
+                                isPlaying={isPlaying}
+                                songId={currentSong?.id}
                             />
                         </div>
                         {/* 1st div - Song Info */}
