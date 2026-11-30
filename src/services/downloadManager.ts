@@ -570,6 +570,9 @@ export class DownloadManagerService {
 
         try {
             await this.executeDownloadWithRetry(job, controller.signal);
+            if (controller.signal.aborted || this.jobs.get(job.id) !== job) {
+                return;
+            }
             job.status = 'completed';
             job.progress = 100;
             job.completedAt = Date.now();
@@ -711,7 +714,7 @@ export class DownloadManagerService {
         if (signal.aborted) throw new Error('Aborted');
 
         // 3. Atomically Save to IndexedDB
-        await saveSongOffline(job.song, audioBlob, imageBlob, job.qualityUsed);
+        await saveSongOffline(job.song, audioBlob, imageBlob, job.qualityUsed, signal);
     }
 }
 
