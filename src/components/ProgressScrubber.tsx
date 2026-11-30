@@ -29,6 +29,7 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
 }) => {
     const inputRef = useRef<HTMLInputElement>(null);
     const isScrubbingRef = useRef(false);
+    const resumeAnimationRef = useRef<(() => void) | null>(null);
 
     useEffect(() => {
         let animationFrame: number | null = null;
@@ -82,6 +83,8 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
             animationFrame = window.requestAnimationFrame(animate);
         };
 
+        resumeAnimationRef.current = startAnimation;
+
         const syncFromSnapshot = () => {
             const snapshot = getPlaybackPositionSnapshot();
             const matchesCurrentTrack = !songId || snapshot.songId === songId;
@@ -112,6 +115,7 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
 
         return () => {
             unsubscribe();
+            resumeAnimationRef.current = null;
             stopAnimation();
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
@@ -135,6 +139,7 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
             inputRef.current.value = String(percentage);
             inputRef.current.style.setProperty('--progress', `${percentage}%`);
         }
+        resumeAnimationRef.current?.();
     };
 
     return (
