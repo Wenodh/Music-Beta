@@ -23,7 +23,7 @@ import { setIsCallScreenExpanded, setIsFriendsModalOpen, setIncomingCall } from 
 import { useAppSelector, useAppDispatch } from './hooks/redux';
 import { DirectCommunicationProvider } from './hooks/useDirectCommunication';
 import { useFriendPresence } from './hooks/useFriendPresence';
-import { getOfflineSongs } from './utils/db';
+import { cleanCorruptedOfflineSongs, getOfflineSongs } from './utils/db';
 import { setDownloadedIds, addDownloadedId } from './features/library/librarySlice';
 import { downloadManager } from './services/downloadManager';
 import { syncLibrary } from './features/library/libraryActions';
@@ -616,10 +616,14 @@ export const AppContent = () => {
             dispatch(addDownloadedId(songId));
         });
 
-        getOfflineSongs().then(songs => {
-            const ids = songs.map(s => s.id);
-            dispatch(setDownloadedIds(ids));
-        });
+        cleanCorruptedOfflineSongs()
+            .catch(error => console.warn('Offline download cleanup failed:', error))
+            .then(() => getOfflineSongs())
+            .then(songs => {
+                const ids = songs.map(s => s.id);
+                dispatch(setDownloadedIds(ids));
+            })
+            .catch(error => console.error('Failed to restore offline downloads:', error));
 
         // Supabase Auth Listener
         supabase.auth.getSession().then(({ data: { session } }) => {
