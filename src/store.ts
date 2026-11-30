@@ -130,7 +130,7 @@ const musicPlayerTransform = createTransform(
             ...outboundState,
             currentTime: checkpoint && checkpoint.songId === currentSongId
                 ? checkpoint.position
-                : 0,
+                : (Number.isFinite(outboundState.currentTime) ? outboundState.currentTime : 0),
             isSettingsOpen: false,
             isQueueOpen: false,
         };
