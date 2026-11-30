@@ -581,6 +581,11 @@ export class DownloadManagerService {
                 throw new Error('Aborted');
             }
             signal.addEventListener('abort', abortFromQueue, { once: true });
+            if (signal.aborted) {
+                abortFromQueue();
+                signal.removeEventListener('abort', abortFromQueue);
+                throw new Error('Aborted');
+            }
 
             let timedOut = false;
             const timeoutId = setTimeout(() => {
