@@ -593,16 +593,16 @@ export class DownloadManagerService {
                 return; // Success
             } catch (err: any) {
                 if (signal.aborted) throw new Error('Aborted');
-                if (timedOut) {
-                    err = new Error('Download timed out after 120 seconds');
-                }
-                lastError = err;
+                const downloadError = timedOut
+                    ? new Error('Download timed out after 120 seconds')
+                    : err;
+                lastError = downloadError;
                 attempt++;
                 job.retryCount = attempt;
 
                 // Permanent errors (e.g. QuotaExceededError, 404 / 403 or invalid stream URL) should fail immediately
-                if (err?.message?.includes('Storage quota exceeded') || err?.name === 'QuotaExceededError' || err?.message?.includes('404') || err?.message?.includes('403') || err?.message?.includes('No valid audio URL')) {
-                    throw err;
+                if (downloadError?.message?.includes('Storage quota exceeded') || downloadError?.name === 'QuotaExceededError' || downloadError?.message?.includes('404') || downloadError?.message?.includes('403') || downloadError?.message?.includes('No valid audio URL')) {
+                    throw downloadError;
                 }
 
                 if (attempt <= maxRetries) {
