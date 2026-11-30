@@ -73,6 +73,36 @@ describe('VolumeSlider', () => {
         expect(onCommit).not.toHaveBeenCalled();
     });
 
+    it('keeps an active drag when mute state changes and uses the latest cleanup callback', () => {
+        const firstPreview = vi.fn();
+        const latestPreview = vi.fn();
+        const { input } = renderSlider(firstPreview);
+
+        act(() => {
+            input.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+            changeValue(input, '1.8');
+        });
+
+        act(() => {
+            root.render(
+                <VolumeSlider
+                    value={0.75}
+                    isMuted
+                    orientation="vertical"
+                    onPreview={latestPreview}
+                    onCommit={vi.fn()}
+                />,
+            );
+        });
+
+        // A prop update must not be mistaken for an unmount/cancel.
+        expect(firstPreview).toHaveBeenCalledTimes(1);
+        expect(latestPreview).not.toHaveBeenCalled();
+
+        act(() => root.unmount());
+        expect(latestPreview).toHaveBeenLastCalledWith(0.75);
+    });
+
     it('restores the committed output if the slider unmounts mid-interaction', () => {
         const { input, onPreview } = renderSlider();
 
