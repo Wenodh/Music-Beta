@@ -2246,6 +2246,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             imageUrl={imageUrl || ''}
             audioRefs={[audioRefA, audioRefB]}
             isBoosterAvailable={isSourceWebAudioEligible}
+            onVolumePreview={handleVolumePreview}
+            onVolumeCommit={handleVolumeCommit}
             onOpenSession={() => dispatch(setSessionModalOpen(true))}
         />
 
