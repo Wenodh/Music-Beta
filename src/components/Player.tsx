@@ -1166,6 +1166,15 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     // Persist a compact checkpoint only at meaningful lifecycle boundaries.
     useEffect(() => {
         if (isPlaying) return;
+        if (nativePlaybackService.isAvailable) {
+            void nativePlaybackService.getPlaybackState().then((state) => {
+                if (!state || state.mediaId !== currentSongRef.current?.id || state.positionMs <= 0) return;
+                const position = state.positionMs / 1000;
+                savePlaybackCheckpoint(state.mediaId, position);
+                dispatch(setCurrentTime(position));
+            }).catch(() => undefined);
+            return;
+        }
         const audio = getActiveAudio();
         if (audio && Number.isFinite(audio.currentTime) && audio.currentTime > 0) {
             savePlaybackCheckpoint(currentSong?.id, audio.currentTime);
@@ -1176,6 +1185,15 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     // Save playback position on pause, unload, and backgrounding
     useEffect(() => {
         const savePosition = () => {
+            if (nativePlaybackService.isAvailable) {
+                void nativePlaybackService.getPlaybackState().then((state) => {
+                    if (!state || state.mediaId !== currentSongRef.current?.id || state.positionMs <= 0) return;
+                    const position = state.positionMs / 1000;
+                    savePlaybackCheckpoint(state.mediaId, position);
+                    dispatch(setCurrentTime(position));
+                }).catch(() => undefined);
+                return;
+            }
             const activeAudio = getActiveAudio();
             if (activeAudio && Number.isFinite(activeAudio.currentTime) && activeAudio.currentTime > 0) {
                 const songId = currentSongRef.current?.id;
