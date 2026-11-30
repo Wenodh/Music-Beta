@@ -1192,6 +1192,14 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
         const checkpointTimer = window.setInterval(() => {
             if (!isPlayingRef.current) return;
+            if (nativePlaybackService.isAvailable) {
+                void nativePlaybackService.getPlaybackState().then((state) => {
+                    if (state && state.mediaId === currentSongRef.current?.id) {
+                        savePlaybackCheckpoint(state.mediaId, state.positionMs / 1000);
+                    }
+                }).catch(() => undefined);
+                return;
+            }
             const activeAudio = getActiveAudio();
             savePlaybackCheckpoint(currentSongRef.current?.id, activeAudio.currentTime);
         }, 15000);
