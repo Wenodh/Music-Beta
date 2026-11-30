@@ -88,6 +88,8 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, re
 export class MusicApiService {
     private memoryCache = new Map<string, CacheEntry<any>>();
     private inFlightRequests = new Map<string, InFlightEntry>();
+    private lastAccessWriteAt = new Map<string, number>();
+    private snapshotWriteTimer: ReturnType<typeof setTimeout> | null = null;
     private providerFailureCount: Record<string, number> = { primary: 0, secondary: 0 };
     private providerCooldownUntil: Record<string, number> = { primary: 0, secondary: 0 };
     private storageReady: Promise<void>;
@@ -135,6 +137,7 @@ export class MusicApiService {
                 if (entry?.key && entry.data !== undefined) {
                     const existing = this.memoryCache.get(entry.key);
                     if (!existing || entry.timestamp > existing.timestamp) this.memoryCache.set(entry.key, entry);
+                    this.lastAccessWriteAt.set(entry.key, entry.lastAccessedAt ?? entry.timestamp);
                 }
             });
         } catch { /* IndexedDB may be unavailable in private browsing. */ }
@@ -142,6 +145,14 @@ export class MusicApiService {
 
     private getTtl(key: string) {
         return getConfiguredCacheTtl(key);
+    }
+
+    private scheduleMemorySnapshot() {
+        if (this.snapshotWriteTimer) clearTimeout(this.snapshotWriteTimer);
+        this.snapshotWriteTimer = setTimeout(() => {
+            this.snapshotWriteTimer = null;
+            this.persistMemorySnapshot();
+        }, 300);
     }
 
     private persistMemorySnapshot() {
@@ -158,6 +169,7 @@ export class MusicApiService {
         const now = Date.now();
         const entry: CacheEntry<T> = { key, data, timestamp: now, lastAccessedAt: now };
         this.memoryCache.set(key, entry);
+        this.lastAccessWriteAt.set(key, now);
 
         // Keep memory/storage bounded; evict oldest entries first.
         if (this.memoryCache.size > MAX_CACHE_ENTRIES) {
@@ -182,10 +194,10 @@ export class MusicApiService {
                     await transaction.done;
                 }
             } else {
-                this.persistMemorySnapshot();
+                this.scheduleMemorySnapshot();
             }
         } catch {
-            this.persistMemorySnapshot();
+            this.scheduleMemorySnapshot();
         }
     }
 
@@ -324,9 +336,14 @@ export class MusicApiService {
 
         if (cached && Date.now() - cached.timestamp < this.getTtl(key)) {
             this.metrics.cacheHits += 1;
-            cached.lastAccessedAt = Date.now();
+            const now = Date.now();
+            cached.lastAccessedAt = now;
             this.memoryCache.set(key, cached);
-            void getCacheDB()?.then(db => db.put('feed_cache', cached)).catch(() => undefined);
+            const lastPersistedAccess = this.lastAccessWriteAt.get(key) ?? cached.timestamp;
+            if (now - lastPersistedAccess >= 60_000) {
+                this.lastAccessWriteAt.set(key, now);
+                void getCacheDB()?.then(db => db.put('feed_cache', cached)).catch(() => undefined);
+            }
             return { data: cached.data as T, isCached: true, isStale: false, provider: 'cache' };
         }
         if (!options.forceRefresh) this.metrics.cacheMisses += 1;
@@ -443,15 +460,25 @@ export class MusicApiService {
     public getCachedData<T = any>(cacheKey: string): T | null {
         const cached = this.memoryCache.get(cacheKey);
         if (!cached) return null;
-        cached.lastAccessedAt = Date.now();
+        const now = Date.now();
+        cached.lastAccessedAt = now;
         this.memoryCache.set(cacheKey, cached);
-        void getCacheDB()?.then(db => db.put('feed_cache', cached)).catch(() => undefined);
+        const lastPersistedAccess = this.lastAccessWriteAt.get(cacheKey) ?? cached.timestamp;
+        if (now - lastPersistedAccess >= 60_000) {
+            this.lastAccessWriteAt.set(cacheKey, now);
+            void getCacheDB()?.then(db => db.put('feed_cache', cached)).catch(() => undefined);
+        }
         return cached.data as T;
     }
 
     public async clearCache(): Promise<void> {
         await this.storageReady;
         this.memoryCache.clear();
+        this.lastAccessWriteAt.clear();
+        if (this.snapshotWriteTimer) {
+            clearTimeout(this.snapshotWriteTimer);
+            this.snapshotWriteTimer = null;
+        }
         this.inFlightRequests.forEach((entry) => entry.controller.abort());
         this.inFlightRequests.clear();
 
