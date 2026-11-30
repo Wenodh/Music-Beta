@@ -90,6 +90,19 @@ describe('DownloadManagerService', () => {
             });
         });
 
+        it('falls back to music when downloadUrl is an empty array', () => {
+            const songWithFallback: Song = {
+                ...sampleSong2,
+                downloadUrl: [],
+                music: 'https://example.com/fallback-audio.mp3',
+            };
+
+            expect(manager.resolveAudioUrl(songWithFallback, '160kbps')).toEqual({
+                url: 'https://example.com/fallback-audio.mp3',
+                quality: '160kbps',
+            });
+        });
+
         it('supports single string downloadUrl', () => {
             const resolved = manager.resolveAudioUrl(sampleSong2, '160kbps');
             expect(resolved).toEqual({
