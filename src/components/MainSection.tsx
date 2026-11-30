@@ -101,7 +101,9 @@ const MainSection: React.FC = () => {
                     return musicApiService.fetchWithFallback(path, { signal }, undefined, { staleWhileRevalidate: true });
                 };
 
-                const results = await Promise.allSettled([
+                // Load the nine visible feed categories first. Featured-artist lookups
+                // are secondary work and are deliberately limited to two concurrent calls.
+                const coreResultsPromise = Promise.allSettled([
                     enabled.trendingAlbums ? fetchFeed(`${modules}${language}&page=0&limit=25`) : Promise.resolve({ data: { data: { results: [] } }, provider: 'skipped' }),
                     enabled.trendingSongs ? fetchFeed(`${songsUrl}?query=${encodeURIComponent(language + ' Top Hits')}&page=0&limit=60`) : Promise.resolve({ data: { data: { results: [] } }, provider: 'skipped' }),
                     enabled.topPlaylists ? fetchFeed(`${playlistSearch}${language}`) : Promise.resolve({ data: { data: { results: [] } }, provider: 'skipped' }),
@@ -111,10 +113,22 @@ const MainSection: React.FC = () => {
                     enabled.chill ? fetchFeed(`${sanitizedPlaylistSearch}${sanitizedPlaylistSearch.includes('?') ? '&' : '?'}query=${encodeURIComponent(language + ' Chill')}&limit=15`) : Promise.resolve({ data: { data: { results: [] } }, provider: 'skipped' }),
                     enabled.workout ? fetchFeed(`${sanitizedPlaylistSearch}${sanitizedPlaylistSearch.includes('?') ? '&' : '?'}query=${encodeURIComponent(language + ' Workout')}&limit=15`) : Promise.resolve({ data: { data: { results: [] } }, provider: 'skipped' }),
                     enabled.latestSongs ? fetchFeed(`${songsUrl}?query=${encodeURIComponent(language + ' New Songs')}&page=0&limit=60`) : Promise.resolve({ data: { data: { results: [] } }, provider: 'skipped' }),
-                    ...artistsToFetch.map(name => {
-                        return fetchFeed(`${sanitizedSearchArtist}${sanitizedSearchArtist.includes('?') ? '&' : '?'}query=${encodeURIComponent(name)}&limit=1`);
-                    })
                 ]);
+
+                const artistResultsPromise = coreResultsPromise.then(async () => {
+                    const settled: PromiseSettledResult<any>[] = [];
+                    for (let index = 0; index < artistsToFetch.length; index += 2) {
+                        if (signal.aborted) break;
+                        const batch = artistsToFetch.slice(index, index + 2);
+                        const batchResults = await Promise.allSettled(batch.map(name =>
+                            fetchFeed(`${sanitizedSearchArtist}${sanitizedSearchArtist.includes('?') ? '&' : '?'}query=${encodeURIComponent(name)}&limit=1`)
+                        ));
+                        settled.push(...batchResults);
+                    }
+                    return settled;
+                });
+
+                const [results, artistsResults] = await Promise.all([coreResultsPromise, artistResultsPromise]);
 
                 if (signal.aborted) return;
 
@@ -127,7 +141,6 @@ const MainSection: React.FC = () => {
                 const chillRes = results[6];
                 const workoutRes = results[7];
                 const latestSongsRes = results[8];
-                const artistsResults = results.slice(9);
 
                 const artistList = artistsResults
                     .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
