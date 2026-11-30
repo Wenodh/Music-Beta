@@ -45,7 +45,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
 }) => {
     const dispatch = useAppDispatch();
     const { currentSong, isPlaying, currentTime: persistedCurrentTime, recommendations, songs, visualizerStyle, repeatMode, shuffle, playbackSpeed } = useAppSelector(state => state.musicPlayer);
-    const playbackPosition = usePlaybackPosition();
+    const playbackPosition = usePlaybackPosition(isOpen);
     const currentTime = playbackPosition.songId === currentSong?.id ? playbackPosition.position : persistedCurrentTime;
     const { favorites } = useAppSelector(state => state.library);
     const { theme } = useAppSelector(state => state.ui);
