@@ -38,6 +38,7 @@ import {
 } from '../features/musicplayer/musicPlayerSlice';
 import { musicApiService } from '../services/musicApiService';
 import { mapApiSongToSong } from '../services/favoriteRecoveryService';
+import { getPlaybackPositionSnapshot, subscribePlaybackPosition } from '../services/playbackPositionStore';
 
 export const useSession = () => {
     const dispatch = useAppDispatch();
@@ -58,7 +59,7 @@ export const useSession = () => {
         hostGracePeriodActive
     } = useAppSelector(state => state.session);
 
-    const { currentSong, isPlaying, currentTime, songs, playbackSpeed } = useAppSelector(state => state.musicPlayer);
+    const { currentSong, isPlaying, currentTime: persistedCurrentTime, songs, playbackSpeed } = useAppSelector(state => state.musicPlayer);
     const { user } = useAppSelector(state => state.auth);
     const anonymousId = useRef(`anon-${Math.random().toString(36).substring(2, 9)}`).current;
     const userId = user?.id || anonymousId;
@@ -72,7 +73,7 @@ export const useSession = () => {
     // Dynamic state refs for listeners
     const isPlayingRef = useRef(isPlaying);
     const currentSongRef = useRef(currentSong);
-    const currentTimeRef = useRef(currentTime);
+    const currentTimeRef = useRef(persistedCurrentTime);
     const songsRef = useRef(songs);
     const isHostRef = useRef(isHost);
     // Only the persisted room row is authoritative for host-only actions.
@@ -89,7 +90,15 @@ export const useSession = () => {
 
     useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
     useEffect(() => { currentSongRef.current = currentSong; }, [currentSong]);
-    useEffect(() => { currentTimeRef.current = currentTime; }, [currentTime]);
+    useEffect(() => { currentTimeRef.current = persistedCurrentTime; }, [persistedCurrentTime]);
+    useEffect(() => {
+        const syncLivePosition = () => {
+            const position = getPlaybackPositionSnapshot();
+            if (position.songId === currentSong?.id) currentTimeRef.current = position.position;
+        };
+        syncLivePosition();
+        return subscribePlaybackPosition(syncLivePosition);
+    }, [currentSong?.id]);
     useEffect(() => { songsRef.current = songs; }, [songs]);
     useEffect(() => { isHostRef.current = isHost; }, [isHost]);
     useEffect(() => { stateVersionRef.current = stateVersion; }, [stateVersion]);
