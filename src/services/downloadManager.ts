@@ -575,10 +575,26 @@ export class DownloadManagerService {
         while (attempt <= maxRetries) {
             if (signal.aborted) throw new Error('Aborted');
 
+            const attemptController = new AbortController();
+            const abortFromQueue = () => attemptController.abort();
+            if (signal.aborted) {
+                throw new Error('Aborted');
+            }
+            signal.addEventListener('abort', abortFromQueue, { once: true });
+
+            let timedOut = false;
+            const timeoutId = setTimeout(() => {
+                timedOut = true;
+                attemptController.abort();
+            }, 120_000);
+
             try {
-                await this.downloadSongBlobs(job, signal);
+                await this.downloadSongBlobs(job, attemptController.signal);
                 return; // Success
             } catch (err: any) {
+                if (timedOut) {
+                    throw new Error('Download timed out after 120 seconds');
+                }
                 if (signal.aborted) throw new Error('Aborted');
                 lastError = err;
                 attempt++;
@@ -595,6 +611,9 @@ export class DownloadManagerService {
                     this.notifyListeners();
                     await new Promise(res => setTimeout(res, backoffMs));
                 }
+            } finally {
+                clearTimeout(timeoutId);
+                signal.removeEventListener('abort', abortFromQueue);
             }
         }
 
