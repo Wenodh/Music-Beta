@@ -32,7 +32,7 @@ import { HiQueueList } from 'react-icons/hi2';
 import { MdOutlineGraphicEq, MdOutlineCloseFullscreen, MdBarChart, MdShowChart, MdBubbleChart, MdDonutLarge, MdApps } from 'react-icons/md';
 import { MdOutlineLyrics } from 'react-icons/md';
 import { IoHeartOutline, IoHeart, IoAddCircleOutline, IoClose } from 'react-icons/io5';
-import { suggestions } from '../constants';
+import { musicApiService } from '../services/musicApiService';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -612,13 +612,15 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             if (isCacheValid) {
                 handleLoadedRecommendations(cached.songs);
             } else {
-                fetch(suggestions(currentSong.id))
-                    .then(res => res.json())
-                    .then(data => {
-                        if (data.status === 'SUCCESS' && data.data) {
-                            handleLoadedRecommendations(data.data);
-                        }
-                    }).catch(err => console.error('Error fetching recommendations:', err));
+                musicApiService.fetchWithFallback(
+                    `/api/songs/${encodeURIComponent(currentSong.id)}/suggestions`,
+                    {},
+                    `recommendations:${currentSong.id}`
+                ).then(({ data }) => {
+                    if (data.status === 'SUCCESS' && data.data) {
+                        handleLoadedRecommendations(data.data);
+                    }
+                }).catch(err => console.error('Error fetching recommendations:', err));
             }
         }
 
