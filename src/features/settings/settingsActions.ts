@@ -7,7 +7,7 @@ import { setLanguage } from '../language/languageSlice';
 
 export const uploadSettings = createAsyncThunk(
     'settings/upload',
-    async (_, { getState }) => {
+    async (_, { getState, rejectWithValue }) => {
         const state = getState() as RootState;
         const user = state.auth.user;
         if (!user) return;
@@ -46,13 +46,14 @@ export const uploadSettings = createAsyncThunk(
             }
         } catch (error) {
             console.error('Error uploading settings:', error);
+            return rejectWithValue(error instanceof Error ? error.message : String(error));
         }
     }
 );
 
 export const fetchSettings = createAsyncThunk(
     'settings/fetch',
-    async (_, { getState, dispatch }) => {
+    async (_, { getState, dispatch, rejectWithValue }) => {
         const state = getState() as RootState;
         const user = state.auth.user;
         if (!user) return;
@@ -110,6 +111,7 @@ export const fetchSettings = createAsyncThunk(
             }
         } catch (error) {
             console.error('Error fetching settings:', error);
+            return rejectWithValue(error instanceof Error ? error.message : String(error));
         }
     }
 );
