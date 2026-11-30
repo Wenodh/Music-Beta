@@ -3,29 +3,139 @@ import {
     getPlaybackPositionSnapshot,
     subscribePlaybackPosition,
 } from '../services/playbackPositionStore';
+import {
+    interpolatePlaybackPosition,
+    MAX_PROGRESS_EXTRAPOLATION_MS,
+} from '../utils/playbackProgress';
 
 interface ProgressScrubberProps {
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
     onClick?: (event: React.MouseEvent<HTMLInputElement>) => void;
     trackColor: string;
+    accentColor?: string;
+    className?: string;
+    isPlaying: boolean;
+    songId?: string | null;
 }
 
-const ProgressScrubber: React.FC<ProgressScrubberProps> = ({ onChange, onClick, trackColor }) => {
+const ProgressScrubber: React.FC<ProgressScrubberProps> = ({
+    onChange,
+    onClick,
+    trackColor,
+    accentColor = 'var(--accent-color, #ef4444)',
+    className = 'w-full h-[2px] md:h-[3px] cursor-pointer appearance-none',
+    isPlaying,
+    songId,
+}) => {
     const inputRef = useRef<HTMLInputElement>(null);
+    const isScrubbingRef = useRef(false);
 
     useEffect(() => {
-        const syncProgress = () => {
+        let animationFrame: number | null = null;
+        let anchor = {
+            position: 0,
+            duration: 0,
+            playbackRate: 1,
+            timestamp: performance.now(),
+        };
+
+        const writeProgress = (position: number, duration: number) => {
             const input = inputRef.current;
-            if (!input) return;
-            const { position, duration } = getPlaybackPositionSnapshot();
-            const percentage = duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0;
+            if (!input || isScrubbingRef.current) return;
+
+            const percentage = duration > 0
+                ? Math.min(100, Math.max(0, (position / duration) * 100))
+                : 0;
             input.value = String(percentage);
             input.style.setProperty('--progress', `${percentage}%`);
         };
 
-        syncProgress();
-        return subscribePlaybackPosition(syncProgress);
-    }, []);
+        const stopAnimation = () => {
+            if (animationFrame !== null) {
+                window.cancelAnimationFrame(animationFrame);
+                animationFrame = null;
+            }
+        };
+
+        const animate = (now: number) => {
+            animationFrame = null;
+            if (!isPlaying || document.hidden || isScrubbingRef.current) return;
+
+            const elapsed = Math.max(0, now - anchor.timestamp);
+            const position = interpolatePlaybackPosition(
+                anchor.position,
+                anchor.duration,
+                anchor.playbackRate,
+                elapsed,
+            );
+            writeProgress(position, anchor.duration);
+
+            // Wait for the next authoritative snapshot after this short window.
+            // This prevents a stalled stream from letting the visual clock drift.
+            if (elapsed < MAX_PROGRESS_EXTRAPOLATION_MS) {
+                animationFrame = window.requestAnimationFrame(animate);
+            }
+        };
+
+        const startAnimation = () => {
+            if (!isPlaying || document.hidden || isScrubbingRef.current || animationFrame !== null) return;
+            animationFrame = window.requestAnimationFrame(animate);
+        };
+
+        const syncFromSnapshot = () => {
+            const snapshot = getPlaybackPositionSnapshot();
+            const matchesCurrentTrack = !songId || snapshot.songId === songId;
+            anchor = {
+                position: matchesCurrentTrack ? snapshot.position : 0,
+                duration: matchesCurrentTrack ? snapshot.duration : 0,
+                playbackRate: matchesCurrentTrack ? snapshot.playbackRate : 1,
+                timestamp: performance.now(),
+            };
+            writeProgress(anchor.position, anchor.duration);
+            startAnimation();
+        };
+
+        const unsubscribe = subscribePlaybackPosition(() => {
+            syncFromSnapshot();
+        });
+
+        const handleVisibilityChange = () => {
+            if (document.hidden) {
+                stopAnimation();
+            } else {
+                syncFromSnapshot();
+            }
+        };
+
+        syncFromSnapshot();
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        return () => {
+            unsubscribe();
+            stopAnimation();
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+        };
+    }, [isPlaying, songId]);
+
+    const finishScrubbing = () => {
+        if (!isScrubbingRef.current) return;
+        isScrubbingRef.current = false;
+
+        // handleSeek publishes a forced snapshot, so this re-anchors to the
+        // seek target rather than allowing a stale pre-drag frame to win.
+        const snapshot = getPlaybackPositionSnapshot();
+        const matchesCurrentTrack = !songId || snapshot.songId === songId;
+        const position = matchesCurrentTrack ? snapshot.position : 0;
+        const duration = matchesCurrentTrack ? snapshot.duration : 0;
+        const percentage = duration > 0
+            ? Math.min(100, Math.max(0, (position / duration) * 100))
+            : 0;
+
+        if (inputRef.current) {
+            inputRef.current.value = String(percentage);
+            inputRef.current.style.setProperty('--progress', `${percentage}%`);
+        }
+    };
 
     return (
         <input
@@ -37,11 +147,22 @@ const ProgressScrubber: React.FC<ProgressScrubberProps> = ({ onChange, onClick, 
             defaultValue={0}
             aria-label="Playback position"
             data-testid="playback-scrubber"
-            onChange={onChange}
+            onChange={(event) => {
+                const percentage = Number.parseFloat(event.currentTarget.value);
+                event.currentTarget.style.setProperty('--progress', `${percentage}%`);
+                onChange(event);
+            }}
             onClick={onClick}
-            className="w-full h-[2px] md:h-[3px] cursor-pointer appearance-none"
+            onPointerDown={() => { isScrubbingRef.current = true; }}
+            onPointerUp={finishScrubbing}
+            onPointerCancel={finishScrubbing}
+            onKeyDown={() => { isScrubbingRef.current = true; }}
+            onKeyUp={finishScrubbing}
+            onBlur={finishScrubbing}
+            onLostPointerCapture={finishScrubbing}
+            className={className}
             style={{
-                background: `linear-gradient(to right, var(--accent-color, #ef4444) 0%, var(--accent-color, #ef4444) var(--progress, 0%), ${trackColor} var(--progress, 0%), ${trackColor} 100%)`,
+                background: `linear-gradient(to right, ${accentColor} 0%, ${accentColor} var(--progress, 0%), ${trackColor} var(--progress, 0%), ${trackColor} 100%)`,
             }}
         />
     );
