@@ -665,9 +665,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                         orientation="horizontal"
                                         onPreview={onVolumePreview}
                                         onCommit={onVolumeCommit}
-                                        sliderClassName={`w-full h-3 rounded-lg appearance-none cursor-pointer bg-white/10 ${
-                                            effectiveVolume > 1.0 ? 'accent-amber-400' : 'accent-primary'
-                                        }`}
+                                        sliderClassName="w-full h-3 rounded-lg appearance-none cursor-pointer bg-white/10"
                                     />
                                     <div className="flex justify-between text-[11px] font-bold text-gray-400 -mt-4 mb-6 px-1">
                                         <span>0%</span>
