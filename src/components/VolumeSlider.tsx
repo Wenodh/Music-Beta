@@ -7,7 +7,6 @@ type VolumeSliderProps = {
     onPreview: (value: number) => void;
     onCommit: (value: number) => void;
     sliderClassName?: string;
-    valueClassName?: string;
 };
 
 const clampVolume = (value: number): number =>
@@ -20,7 +19,6 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
     onPreview,
     onCommit,
     sliderClassName,
-    valueClassName,
 }) => {
     const [previewValue, setPreviewValue] = useState(() => clampVolume(value));
     const previewValueRef = useRef(previewValue);
@@ -58,9 +56,9 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
     const accentClass = previewValue > 1
         ? (orientation === 'vertical' ? 'accent-amber-500' : 'accent-amber-400')
         : 'accent-primary';
-    const dynamicValueClassName = valueClassName || (orientation === 'vertical'
+    const dynamicValueClassName = orientation === 'vertical'
         ? `text-[11px] font-black ${previewValue > 1 ? 'text-amber-500' : 'text-gray-600 dark:text-gray-300'}`
-        : `text-xl font-black ${previewValue > 1 ? 'text-amber-400' : 'text-primary'}`);
+        : `text-xl font-black ${previewValue > 1 ? 'text-amber-400' : 'text-primary'}`;
 
     const range = (
         <input
