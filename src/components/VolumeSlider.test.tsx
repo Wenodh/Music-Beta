@@ -80,7 +80,7 @@ describe('VolumeSlider', () => {
             input.dispatchEvent(new Event('pointerdown', { bubbles: true }));
             changeValue(input, '1.8');
         });
-        act(() => root.unmount());
+        act(() => root.render(null));
 
         expect(onPreview).toHaveBeenLastCalledWith(0.75);
     });
