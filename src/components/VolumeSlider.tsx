@@ -3,6 +3,7 @@ import React, { memo, useEffect, useRef, useState } from 'react';
 type VolumeSliderProps = {
     value: number;
     isMuted: boolean;
+    boostAvailable?: boolean;
     orientation: 'horizontal' | 'vertical';
     onPreview: (value: number) => void;
     onCommit: (value: number) => void;
@@ -15,6 +16,7 @@ const clampVolume = (value: number): number =>
 const VolumeSlider: React.FC<VolumeSliderProps> = ({
     value,
     isMuted,
+    boostAvailable = true,
     orientation,
     onPreview,
     onCommit,
@@ -96,7 +98,7 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
                 </span>
                 {previewValue > 1 && (
                     <span className="text-[9px] font-bold px-1 rounded bg-amber-500/20 text-amber-500">
-                        BOOST
+                        {boostAvailable ? 'BOOST' : '100%'}
                     </span>
                 )}
                 <div className="relative w-8 h-24 flex items-center justify-center my-1">
