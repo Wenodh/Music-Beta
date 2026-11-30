@@ -26,7 +26,7 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
     const [activeLineIndex, setActiveLineIndex] = useState(-1);
 
     const { isPlaying, currentSong } = useAppSelector(state => state.musicPlayer);
-    const playbackPosition = usePlaybackPosition();
+    const playbackPosition = usePlaybackPosition(isOpen);
     const currentTime = playbackPosition.songId === songId ? playbackPosition.position : 0;
     const { theme } = useAppSelector(state => state.ui);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
