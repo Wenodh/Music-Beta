@@ -2,8 +2,8 @@ import axios, { AxiosRequestConfig } from 'axios';
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { getConfiguredCacheTtl } from '../features/home/homePreferences';
 
-export const PRIMARY_API_BASE = 'https://elitejiosaavn-api.vercel.app';
-export const SECONDARY_API_BASE = 'https://jiosaavn-api-cyan-theta.vercel.app';
+export const PRIMARY_API_BASE = 'https://jiosaavn-api-cyan-theta.vercel.app';
+export const SECONDARY_API_BASE = 'https://elitejiosaavn-api.vercel.app';
 
 interface CacheEntry<T> {
     key: string;
