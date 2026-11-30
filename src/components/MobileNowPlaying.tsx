@@ -16,6 +16,7 @@ import { toggleFavoriteCloud } from '../features/library/libraryActions';
 import { openPlaylistModal, setEqualizerOpen } from '../features/ui/uiSlice';
 import Visualizer from './Visualizer';
 import ProgressScrubber from './ProgressScrubber';
+import VolumeSlider from './VolumeSlider';
 import Lyrics from './Lyrics';
 import { QueueContent } from './QueueContent';
 import { useBackHandler } from '../hooks/useBackHandler';
@@ -30,6 +31,8 @@ interface MobileNowPlayingProps {
     imageUrl: string;
     audioRefs: React.RefObject<HTMLAudioElement>[];
     isBoosterAvailable?: boolean;
+    onVolumePreview?: (volume: number) => void;
+    onVolumeCommit?: (volume: number) => void;
     onOpenSession?: () => void;
 }
 
@@ -42,6 +45,8 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     imageUrl,
     audioRefs,
     isBoosterAvailable = true,
+    onVolumePreview = () => undefined,
+    onVolumeCommit = () => undefined,
     onOpenSession
 }) => {
     const dispatch = useAppDispatch();
@@ -650,34 +655,25 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                                 </p>
                                             </div>
                                         </div>
-                                        <span className={`text-xl font-black ${effectiveVolume > 1.0 ? 'text-amber-400' : 'text-primary'}`}>
-                                            {Math.round(effectiveVolume * 100)}%
-                                        </span>
+
                                     </div>
 
-                                    {/* Continuous 0-200% Slider with 100% midpoint mark */}
-                                    <div className="relative mb-6 px-1">
-                                        <div
-                                            className="absolute top-1/2 -translate-y-1/2 w-1.5 h-4 bg-white/30 rounded-full pointer-events-none"
-                                            style={{ left: '50%' }}
-                                            title="100% Standard Ceiling"
-                                        />
-                                        <input
-                                            type="range"
-                                            min="0"
-                                            max="2"
-                                            step="0.01"
-                                            value={effectiveVolume}
-                                            onChange={(e) => dispatch(setVolume(parseFloat(e.target.value)))}
-                                            className={`w-full h-3 rounded-lg appearance-none cursor-pointer bg-white/10 ${
-                                                effectiveVolume > 1.0 ? 'accent-amber-400' : 'accent-primary'
-                                            }`}
-                                        />
-                                        <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-2 px-1">
-                                            <span>0%</span>
-                                            <span className="text-gray-300">100% (Standard)</span>
-                                            <span className="text-amber-400">200% (Boost)</span>
-                                        </div>
+                                    {/* Shared local slider previews; Redux is committed once per interaction. */}
+                                    <VolumeSlider
+                                        value={effectiveVolume}
+                                        isMuted={isMuted}
+                                        orientation="horizontal"
+                                        onPreview={onVolumePreview}
+                                        onCommit={onVolumeCommit}
+                                        sliderClassName={`w-full h-3 rounded-lg appearance-none cursor-pointer bg-white/10 ${
+                                            effectiveVolume > 1.0 ? 'accent-amber-400' : 'accent-primary'
+                                        }`}
+                                        valueClassName={`text-xl font-black ${effectiveVolume > 1.0 ? 'text-amber-400' : 'text-primary'}`}
+                                    />
+                                    <div className="flex justify-between text-[11px] font-bold text-gray-400 -mt-4 mb-6 px-1">
+                                        <span>0%</span>
+                                        <span className="text-gray-300">100% (Standard)</span>
+                                        <span className="text-amber-400">200% (Boost)</span>
                                     </div>
 
                                     {/* Quick Presets */}
