@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { lyrics as lyricsUrl } from '../constants';
+import { musicApiService } from '../services/musicApiService';
+import { getConfiguredCacheTtl } from '../features/home/homePreferences';
+import { usePlaybackPosition } from '../hooks/usePlaybackPosition';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoClose, IoPlay, IoPause, IoPlaySkipBack, IoPlaySkipForward } from 'react-icons/io5';
 import { useAppSelector, useAppDispatch } from '../hooks/redux';
@@ -23,7 +25,9 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
     const [loading, setLoading] = useState(false);
     const [activeLineIndex, setActiveLineIndex] = useState(-1);
 
-    const { currentTime, isPlaying, currentSong } = useAppSelector(state => state.musicPlayer);
+    const { isPlaying, currentSong } = useAppSelector(state => state.musicPlayer);
+    const playbackPosition = usePlaybackPosition(isOpen);
+    const currentTime = playbackPosition.songId === songId ? playbackPosition.position : 0;
     const { theme } = useAppSelector(state => state.ui);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -33,15 +37,21 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
     // In-memory & LocalStorage lyrics cache
     useEffect(() => {
         if (isOpen && songId) {
+            const controller = new AbortController();
+            let cancelled = false;
             const cacheKey = `vibeon_lyrics_${songId}`;
-            const cached = localStorage.getItem(cacheKey);
+            let cached: string | null = null;
+            try { cached = localStorage.getItem(cacheKey); } catch { /* Lyrics can still load when storage is unavailable. */ }
             if (cached) {
                 try {
                     const parsedData = JSON.parse(cached);
-                    setRawLyrics(parsedData.raw);
-                    setParsedLyrics(parsedData.parsed);
-                    setLoading(false);
-                    return;
+                    if (Date.now() - Number(parsedData.timestamp || 0) < getConfiguredCacheTtl('lyrics')) {
+                        setRawLyrics(parsedData.raw);
+                        setParsedLyrics(parsedData.parsed);
+                        setLoading(false);
+                        return () => { cancelled = true; controller.abort(); };
+                    }
+                    localStorage.removeItem(cacheKey);
                 } catch (e) {
                     console.warn('Failed parsing cached lyrics', e);
                 }
@@ -56,17 +66,17 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
                 // 1. First priority: LRCLIB for rich synced lyrics
                 try {
                     const query = encodeURIComponent(`${songName} ${artistName}`);
-                    const lrcRes = await axios.get(`https://lrclib.net/api/search?q=${query}`, { timeout: 4000 });
+                    const lrcRes = await axios.get(`https://lrclib.net/api/search?q=${query}`, { timeout: 4000, signal: controller.signal });
 
                     if (lrcRes.data && lrcRes.data.length > 0) {
                         const bestMatch = lrcRes.data.find((l: any) => l.syncedLyrics) || lrcRes.data[0];
                         const lyricsText = bestMatch.syncedLyrics || bestMatch.plainLyrics;
-                        if (lyricsText) {
+                        if (lyricsText && !cancelled) {
                             const parsed = parseLRC(lyricsText);
                             setRawLyrics(lyricsText);
                             setParsedLyrics(parsed);
                             try {
-                                localStorage.setItem(cacheKey, JSON.stringify({ raw: lyricsText, parsed }));
+                                localStorage.setItem(cacheKey, JSON.stringify({ raw: lyricsText, parsed, timestamp: Date.now(), source: 'lrclib' }));
                             } catch (e) {
                                 console.warn('Could not cache lyrics', e);
                             }
@@ -75,19 +85,25 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
                         }
                     }
                 } catch (err) {
+                    if (cancelled || controller.signal.aborted) return;
                     console.warn('LRCLIB query failed or timed out, trying fallback provider...', err);
                 }
 
-                // 2. Secondary fallback: JioSaavn lyrics API
+                if (cancelled) return;
+                // 2. Secondary fallback: the configured primary/secondary JioSaavn provider chain.
                 try {
-                    const res = await axios.get(`${lyricsUrl}${songId}/lyrics`, { timeout: 4000 });
-                    if (res.data?.data?.lyrics) {
-                        const lyricsText = res.data.data.lyrics;
+                    const response = await musicApiService.fetchWithFallback(
+                        `/api/songs/${encodeURIComponent(songId)}/lyrics`,
+                        { timeout: 4000, signal: controller.signal },
+                        `lyrics:${songId}`
+                    );
+                    const lyricsText = response.data?.data?.lyrics;
+                    if (lyricsText && !cancelled) {
                         const parsed = parseLRC(lyricsText);
                         setRawLyrics(lyricsText);
                         setParsedLyrics(parsed);
                         try {
-                            localStorage.setItem(cacheKey, JSON.stringify({ raw: lyricsText, parsed }));
+                            localStorage.setItem(cacheKey, JSON.stringify({ raw: lyricsText, parsed, timestamp: Date.now(), source: 'jiosaavn' }));
                         } catch (e) {
                             console.warn('Could not cache lyrics', e);
                         }
@@ -95,15 +111,18 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
                         return;
                     }
                 } catch (error) {
+                    if (cancelled || controller.signal.aborted) return;
                     console.warn('Secondary lyrics source unavailable:', error);
                 }
 
                 // Both failed
+                if (cancelled) return;
                 setRawLyrics('Lyrics not available for this song.');
                 setParsedLyrics([]);
                 setLoading(false);
             };
-            fetchLyrics();
+            void fetchLyrics();
+            return () => { cancelled = true; controller.abort(); };
         }
     }, [isOpen, songId, songName, artistName]);
 

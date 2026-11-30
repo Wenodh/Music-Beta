@@ -16,7 +16,7 @@ export const HOME_SECTIONS = [
 ] as const;
 
 export type HomeSectionId = typeof HOME_SECTIONS[number]['id'];
-export type CacheCategory = 'search' | 'trending' | 'latest' | 'artist' | 'album' | 'playlist' | 'recommendations' | 'catalog';
+export type CacheCategory = 'search' | 'trending' | 'latest' | 'artist' | 'album' | 'playlist' | 'recommendations' | 'lyrics' | 'catalog';
 
 export const CACHE_CATEGORIES: { id: CacheCategory; label: string; defaultHours: number; minHours: number; maxHours: number }[] = [
     { id: 'search', label: 'Search results', defaultHours: 0.25, minHours: 0.0833, maxHours: 2 },
@@ -26,6 +26,7 @@ export const CACHE_CATEGORIES: { id: CacheCategory; label: string; defaultHours:
     { id: 'album', label: 'Album details', defaultHours: 72, minHours: 12, maxHours: 168 },
     { id: 'playlist', label: 'Playlist details', defaultHours: 24, minHours: 6, maxHours: 168 },
     { id: 'recommendations', label: 'Recommendations / Daily Mix', defaultHours: 12, minHours: 1, maxHours: 72 },
+    { id: 'lyrics', label: 'Lyrics', defaultHours: 168, minHours: 24, maxHours: 720 },
     { id: 'catalog', label: 'Static catalog', defaultHours: 168, minHours: 24, maxHours: 720 },
 ];
 
@@ -101,7 +102,8 @@ export const getConfiguredCacheTtl = (key: string): number => {
     let path = key.toLowerCase();
     try { path = decodeURIComponent(path); } catch { /* Keep the encoded cache key if malformed. */ }
     let category: CacheCategory = 'catalog';
-    if (/recommend|radio|daily.?mix/.test(path)) category = 'recommendations';
+    if (/lyrics/.test(path)) category = 'lyrics';
+    else if (/recommend|radio|daily.?mix/.test(path)) category = 'recommendations';
     else if (/artist/.test(path)) category = 'artist';
     else if (/album/.test(path)) category = 'album';
     else if (/playlist/.test(path)) category = 'playlist';

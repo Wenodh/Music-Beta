@@ -31,6 +31,7 @@ import {
     playMusic
 } from './features/musicplayer/musicPlayerSlice';
 import { uploadHistoryCloud } from './features/library/libraryActions';
+import { readPlaybackCheckpoint } from './services/playbackCheckpoint';
 
 // Create listener middleware for automatic settings sync
 const settingsListener = createListenerMiddleware();
@@ -117,14 +118,23 @@ const rootReducer = combineReducers({
 const musicPlayerTransform = createTransform(
     (inboundState: Record<string, unknown>) => ({
         ...inboundState,
+        // Keep the live playback clock out of the frequently-written root snapshot.
+        currentTime: 0,
         isSettingsOpen: false,
         isQueueOpen: false,
     }),
-    (outboundState: Record<string, unknown>) => ({
-        ...outboundState,
-        isSettingsOpen: false,
-        isQueueOpen: false,
-    }),
+    (outboundState: Record<string, any>) => {
+        const checkpoint = readPlaybackCheckpoint();
+        const currentSongId = outboundState.currentSong?.id;
+        return {
+            ...outboundState,
+            currentTime: checkpoint && checkpoint.songId === currentSongId
+                ? checkpoint.position
+                : (Number.isFinite(outboundState.currentTime) ? outboundState.currentTime : 0),
+            isSettingsOpen: false,
+            isQueueOpen: false,
+        };
+    },
     { whitelist: ['musicPlayer'] }
 );
 

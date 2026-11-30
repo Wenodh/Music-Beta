@@ -5,8 +5,8 @@ import { url as DEFAULT_API_BASE_URL } from '../constants';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 import { getOfflineSong, saveSongOffline } from '../utils/db';
 
-export const PRIMARY_API_BASE_URL = 'https://elitejiosaavn-api.vercel.app';
-export const FALLBACK_API_BASE_URL = DEFAULT_API_BASE_URL || 'https://jiosaavn-api-cyan-theta.vercel.app';
+export const PRIMARY_API_BASE_URL = DEFAULT_API_BASE_URL;
+export const FALLBACK_API_BASE_URL = 'https://elitejiosaavn-api.vercel.app';
 
 export const CHECKPOINT_STORAGE_KEY = 'vibeon_repair_favorites_checkpoint';
 

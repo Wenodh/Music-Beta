@@ -32,7 +32,7 @@ import { HiQueueList } from 'react-icons/hi2';
 import { MdOutlineGraphicEq, MdOutlineCloseFullscreen, MdBarChart, MdShowChart, MdBubbleChart, MdDonutLarge, MdApps } from 'react-icons/md';
 import { MdOutlineLyrics } from 'react-icons/md';
 import { IoHeartOutline, IoHeart, IoAddCircleOutline, IoClose } from 'react-icons/io5';
-import { suggestions } from '../constants';
+import { musicApiService } from '../services/musicApiService';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -43,6 +43,9 @@ import { getOfflineSong } from '../utils/db';
 import Visualizer from './Visualizer';
 import MobileNowPlaying from './MobileNowPlaying';
 import Lyrics from './Lyrics';
+import ProgressScrubber from './ProgressScrubber';
+import { getPlaybackPositionSnapshot, publishPlaybackPosition } from '../services/playbackPositionStore';
+import { savePlaybackCheckpoint } from '../services/playbackCheckpoint';
 import Marquee from './Marquee';
 import SessionModal from './modals/SessionModal';
 import { useSession } from '../hooks/useSession';
@@ -124,7 +127,6 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     }, [currentSong]);
 
     const [imageUrl, setImageUrl] = useState<string>('');
-    const [progress, setProgress] = useState(0);
     const nativePositionRef = useRef(0);
     const nativeDurationRef = useRef(0);
     const isFavorite = favorites.some(s => s.id === currentSong?.id);
@@ -197,6 +199,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const preloadBlobUrlRef = useRef<string | undefined>(undefined);
     const preloadSongIdRef = useRef<string | null>(null);
     const fadeIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const crossfadeIncomingAudioRef = useRef<HTMLAudioElement | null>(null);
+    const crossfadeOutgoingAudioRef = useRef<HTMLAudioElement | null>(null);
+    const crossfadeBaseVolumeRef = useRef(1);
 
     const revokeAudioBlob = useCallback(() => {
         if (currentBlobUrlsRef.current.audio) {
@@ -238,12 +243,19 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const [activeBuffer, setActiveBuffer] = useState<'A' | 'B'>('A');
     const [isCrossfading, setIsCrossfading] = useState(false);
 
-    // Temporary playback diagnostics for Android WebView lifecycle investigation.
-    useEffect(() => {
-        const elements = [audioRefA.current, audioRefB.current];
+    // Diagnostic listeners follow the current audio refs, including replacements.
+    const diagnosticListenersRef = useRef<WeakMap<HTMLAudioElement, Array<{ eventName: string; handler: EventListener }>>>(new WeakMap());
+    const attachDiagnosticListeners = useCallback((audio: HTMLAudioElement, index: number) => {
+        if (diagnosticListenersRef.current.has(audio)) return;
         const eventNames = ['loadstart', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'play', 'playing', 'pause', 'waiting', 'stalled', 'suspend', 'emptied', 'abort', 'error', 'ended', 'timeupdate'];
-        const listeners = elements.map((audio, index) => eventNames.map((eventName) => {
-            const handler = () => {
+        let lastTimeupdateLogAt = 0;
+        const listeners = eventNames.map((eventName) => {
+            const handler: EventListener = () => {
+                if (eventName === 'timeupdate') {
+                    const now = Date.now();
+                    if (now - lastTimeupdateLogAt < 5000) return;
+                    lastTimeupdateLogAt = now;
+                }
                 const error = audio.error;
                 console.info('[PlaybackTrace] media event', {
                     buffer: index === 0 ? 'A' : 'B', event: eventName,
@@ -256,14 +268,28 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 });
             };
             audio.addEventListener(eventName, handler);
-            return [eventName, handler] as const;
-        }));
+            return { eventName, handler };
+        });
+        diagnosticListenersRef.current.set(audio, listeners);
+    }, []);
+
+    const detachDiagnosticListeners = useCallback((audio: HTMLAudioElement) => {
+        const listeners = diagnosticListenersRef.current.get(audio);
+        if (!listeners) return;
+        listeners.forEach(({ eventName, handler }) => audio.removeEventListener(eventName, handler));
+        diagnosticListenersRef.current.delete(audio);
+    }, []);
+
+    useEffect(() => {
+        attachDiagnosticListeners(audioRefA.current, 0);
+        attachDiagnosticListeners(audioRefB.current, 1);
         console.info('[PlaybackTrace] media listeners attached', { platform: Capacitor.getPlatform(), songId: currentSongRef.current?.id });
         return () => {
-            listeners.forEach((handlers, index) => handlers.forEach(([eventName, handler]) => elements[index].removeEventListener(eventName, handler)));
+            detachDiagnosticListeners(audioRefA.current);
+            detachDiagnosticListeners(audioRefB.current);
             console.info('[PlaybackTrace] media listeners detached', { songId: currentSongRef.current?.id });
         };
-    }, []);
+    }, [attachDiagnosticListeners, detachDiagnosticListeners]);
 
     useEffect(() => {
         console.info('[PlaybackTrace] Redux playback state', { songId: currentSong?.id, isPlaying, activeBuffer, preferredQuality, currentTime: savedCurrentTime });
@@ -353,12 +379,14 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             // If already captured by Web Audio, create a fresh un-captured HTMLAudioElement to prevent silent capture
             if (audioEngine.isElementCaptured(currentAudio)) {
                 unbindAudioListeners(currentAudio);
+                detachDiagnosticListeners(currentAudio);
                 currentAudio.pause();
                 currentAudio.removeAttribute('src');
                 currentAudio.load();
                 const freshAudio = new Audio();
                 configureAudioElement(freshAudio);
                 audioRef.current = freshAudio;
+                attachDiagnosticListeners(freshAudio, buffer === 'A' ? 0 : 1);
 
                 // If replacing the active buffer, bind listeners immediately
                 if (buffer === activeBuffer) {
@@ -370,7 +398,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             currentAudio.preservesPitch = true;
             return currentAudio;
         }
-    }, [activeBuffer, bindAudioListeners, configureAudioElement, playbackSpeed, unbindAudioListeners]);
+    }, [activeBuffer, attachDiagnosticListeners, bindAudioListeners, configureAudioElement, detachDiagnosticListeners, playbackSpeed, unbindAudioListeners]);
 
     // Synchronize playback speed across both audio buffers (accounting for temporary session drift correction)
     useEffect(() => {
@@ -559,6 +587,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             const isCacheValid = cached && (Date.now() - cached.timestamp < oneHour);
 
             const handleLoadedRecommendations = (songsList: Song[]) => {
+                // Ignore a late response from a track that is no longer selected;
+                // otherwise its radio suggestions could be appended to the new queue.
+                if (currentSongRef.current?.id !== currentSong.id) return;
                 dispatch(setRecommendations({ songId: currentSong.id, recommendations: songsList }));
 
                 // Song Radio infinite auto-replenishment:
@@ -584,13 +615,15 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             if (isCacheValid) {
                 handleLoadedRecommendations(cached.songs);
             } else {
-                fetch(suggestions(currentSong.id))
-                    .then(res => res.json())
-                    .then(data => {
-                        if (data.status === 'SUCCESS' && data.data) {
-                            handleLoadedRecommendations(data.data);
-                        }
-                    }).catch(err => console.error('Error fetching recommendations:', err));
+                musicApiService.fetchWithFallback(
+                    `/api/songs/${encodeURIComponent(currentSong.id)}/suggestions`,
+                    {},
+                    `recommendations:${currentSong.id}`
+                ).then(({ data }) => {
+                    if (data.status === 'SUCCESS' && data.data) {
+                        handleLoadedRecommendations(data.data);
+                    }
+                }).catch(err => console.error('Error fetching recommendations:', err));
             }
         }
 
@@ -840,6 +873,38 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const activePlaybackRequestIdRef = useRef<number>(0);
     const crossfadeRequestIdRef = useRef<number>(0);
 
+    // Cancel an in-flight fade when its source track is replaced or Player unmounts.
+    useEffect(() => {
+        return () => {
+            crossfadeRequestIdRef.current += 1;
+            if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
+            fadeIntervalRef.current = null;
+            crossfadeIncomingAudioRef.current?.pause();
+            crossfadeIncomingAudioRef.current = null;
+            if (crossfadeOutgoingAudioRef.current) {
+                crossfadeOutgoingAudioRef.current.volume = crossfadeBaseVolumeRef.current;
+            }
+            crossfadeOutgoingAudioRef.current = null;
+        };
+    }, [currentSong?.id]);
+
+    // A user pause must cancel an in-progress fade. Otherwise the interval can
+    // finish after pause and dispatch playMusic(forcePlay), unexpectedly resuming audio.
+    useEffect(() => {
+        if (isPlaying || !isCrossfading) return;
+
+        crossfadeRequestIdRef.current += 1;
+        if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
+        fadeIntervalRef.current = null;
+        crossfadeIncomingAudioRef.current?.pause();
+        crossfadeIncomingAudioRef.current = null;
+        if (crossfadeOutgoingAudioRef.current) {
+            crossfadeOutgoingAudioRef.current.volume = crossfadeBaseVolumeRef.current;
+        }
+        crossfadeOutgoingAudioRef.current = null;
+        setIsCrossfading(false);
+    }, [isPlaying, isCrossfading]);
+
     // Handle Playback State
     useEffect(() => {
         const activeAudio = getActiveAudio();
@@ -899,6 +964,16 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             setIsSourceWebAudioEligible(isEligible);
 
             const resolvedAudio = prepareAudioForSource(activeBuffer, songUrl);
+            const previousPosition = getPlaybackPositionSnapshot();
+            const isSameTrack = Boolean(targetSongId && previousPosition.songId === targetSongId);
+            publishPlaybackPosition({
+                songId: targetSongId || null,
+                // A newly selected track must not inherit the previous track's time
+                // while its new source is still being assigned/loaded.
+                position: isSameTrack ? resolvedAudio.currentTime || 0 : 0,
+                duration: isSameTrack ? resolvedAudio.duration || 0 : 0,
+                playbackRate: resolvedAudio.playbackRate || 1,
+            }, true);
 
             // Double check generation after potential element preparation
             if (activePlaybackRequestIdRef.current !== currentRequestId) return;
@@ -936,8 +1011,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                         if (currentSongRef.current?.id === targetSongId && restoredSongIdRef.current === targetSongId) {
                             if (savedCurrentTime < (resolvedAudio.duration || Infinity)) {
                                 resolvedAudio.currentTime = savedCurrentTime;
-                                const progressVal = (savedCurrentTime / (resolvedAudio.duration || 1)) * 100;
-                                setProgress(progressVal);
+                                publishPlaybackPosition({ songId: targetSongId, position: savedCurrentTime, duration: resolvedAudio.duration, playbackRate: resolvedAudio.playbackRate }, true);
                             }
                         }
                     };
@@ -1086,7 +1160,6 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         if (!nativePlaybackService.isAvailable || !currentSong) return;
         let disposed = false;
         let inFlight = false;
-        let lastSavedAt = 0;
         const syncPosition = async () => {
             if (disposed || inFlight) return;
             inFlight = true;
@@ -1097,11 +1170,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 const position = Math.max(0, state.positionMs / 1000);
                 nativeDurationRef.current = duration;
                 nativePositionRef.current = position;
-                if (duration > 0) setProgress(Math.min(100, (position / duration) * 100));
-                if (Date.now() - lastSavedAt >= 2000) {
-                    dispatch(setCurrentTime(position));
-                    lastSavedAt = Date.now();
-                }
+                publishPlaybackPosition({ songId: state.mediaId, position, duration, playbackRate: playbackSpeed }, false);
             } catch (error) {
                 console.warn('[Player] Could not read Media3 playback position:', error);
             } finally {
@@ -1142,19 +1211,48 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             window.clearInterval(timer);
             if (endedHandle) void endedHandle.remove();
         };
-    }, [currentSong?.id, dispatch, repeatMode, sleepTimerMode, songs, isSongRadioEnabled, recommendations]);
+    }, [currentSong?.id, dispatch, repeatMode, sleepTimerMode, songs, isSongRadioEnabled, recommendations, playbackSpeed]);
 
     // Throttle both persistence and Media Session bridge updates. Browsers only
     // need periodic position snapshots; sending one on every timeupdate is noisy.
-    const lastDispatchedTimeRef = useRef<number>(0);
     const lastPositionStateUpdateRef = useRef<number>(0);
+
+    // Persist a compact checkpoint only at meaningful lifecycle boundaries.
+    useEffect(() => {
+        if (isPlaying) return;
+        if (nativePlaybackService.isAvailable) {
+            void nativePlaybackService.getPlaybackState().then((state) => {
+                if (!state || state.mediaId !== currentSongRef.current?.id || state.positionMs <= 0) return;
+                const position = state.positionMs / 1000;
+                savePlaybackCheckpoint(state.mediaId, position);
+                dispatch(setCurrentTime(position));
+            }).catch(() => undefined);
+            return;
+        }
+        const position = getPlaybackPositionSnapshot();
+        if (currentSong?.id && position.songId === currentSong.id && position.position > 0) {
+            savePlaybackCheckpoint(currentSong.id, position.position);
+            dispatch(setCurrentTime(position.position));
+        }
+    }, [isPlaying, currentSong?.id, activeBuffer, dispatch]);
 
     // Save playback position on pause, unload, and backgrounding
     useEffect(() => {
         const savePosition = () => {
-            const activeAudio = getActiveAudio();
-            if (activeAudio && Number.isFinite(activeAudio.currentTime) && activeAudio.currentTime > 0) {
-                dispatch(setCurrentTime(activeAudio.currentTime));
+            if (nativePlaybackService.isAvailable) {
+                void nativePlaybackService.getPlaybackState().then((state) => {
+                    if (!state || state.mediaId !== currentSongRef.current?.id || state.positionMs <= 0) return;
+                    const position = state.positionMs / 1000;
+                    savePlaybackCheckpoint(state.mediaId, position);
+                    dispatch(setCurrentTime(position));
+                }).catch(() => undefined);
+                return;
+            }
+            const songId = currentSongRef.current?.id;
+            const position = getPlaybackPositionSnapshot();
+            if (songId && position.songId === songId && position.position > 0) {
+                savePlaybackCheckpoint(songId, position.position);
+                dispatch(setCurrentTime(position.position));
             }
         };
 
@@ -1164,10 +1262,28 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             }
         };
 
+        const checkpointTimer = window.setInterval(() => {
+            if (!isPlayingRef.current) return;
+            if (nativePlaybackService.isAvailable) {
+                void nativePlaybackService.getPlaybackState().then((state) => {
+                    if (state && state.mediaId === currentSongRef.current?.id) {
+                        savePlaybackCheckpoint(state.mediaId, state.positionMs / 1000);
+                    }
+                }).catch(() => undefined);
+                return;
+            }
+            const songId = currentSongRef.current?.id;
+            const position = getPlaybackPositionSnapshot();
+            if (songId && position.songId === songId) {
+                savePlaybackCheckpoint(songId, position.position);
+            }
+        }, 15000);
+
         window.addEventListener('beforeunload', savePosition);
         document.addEventListener('visibilitychange', handleVisibilityChange);
 
         return () => {
+            window.clearInterval(checkpointTimer);
             window.removeEventListener('beforeunload', savePosition);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
@@ -1195,22 +1311,23 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     useEffect(() => {
         if (nativePlaybackService.isAvailable) return;
         const activeAudio = getActiveAudio();
-        const inactiveAudio = getInactiveAudio();
-
         const handleTimeUpdate = () => {
             if (!currentSong) return;
             const duration = activeAudio.duration;
             const currentTime = activeAudio.currentTime;
 
-            // Throttle Redux dispatch to once every 2 seconds during playback to avoid excessive storage writes
-            const now = Date.now();
-            if (now - lastDispatchedTimeRef.current > 2000) {
-                dispatch(setCurrentTime(currentTime));
-                lastDispatchedTimeRef.current = now;
-            }
+            // Publish the live clock to lightweight subscribers without dispatching
+            // Redux actions or serializing the persisted application state.
+            publishPlaybackPosition({
+                songId: currentSong.id,
+                position: currentTime,
+                duration,
+                playbackRate: activeAudio.playbackRate || 1,
+            });
 
             // Keep browser/OS seek controls current without flooding the
             // Capacitor bridge or Media Session API with every timeupdate event.
+            const now = Date.now();
             if (now - lastPositionStateUpdateRef.current >= 1000) {
                 nativeMediaSession.updatePositionState(
                     duration || 0,
@@ -1221,17 +1338,6 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             }
 
             // Update Progress Bar
-            const progressVal = (currentTime / (duration || 1)) * 100;
-            setProgress(progressVal);
-            const progressElement = document.getElementById('progress') as HTMLInputElement;
-            if (progressElement) {
-                progressElement.value = progressVal.toString();
-                const value = progressVal;
-                const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim() || '#ef4444';
-                const trackColor = uiTheme?.darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
-                progressElement.style.background = `linear-gradient(to right, ${accentColor} 0%, ${accentColor} ${value}%, ${trackColor} ${value}%, ${trackColor} 100%)`;
-            }
-
             // Crossfade Trigger
             if (isGaplessEnabled && !isCrossfading && duration > 0 && currentTime > (duration - crossfadeDuration)) {
                 if (repeatMode === 'one') {
@@ -1254,18 +1360,29 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             }
 
             const currentCrossfadeId = ++crossfadeRequestIdRef.current;
+            let resolvedInactive: HTMLAudioElement | null = null;
 
             try {
                 const url = await getSongUrl(next, true);
                 if (crossfadeRequestIdRef.current !== currentCrossfadeId) return;
+                if (!url) throw new Error('Next track has no playable source.');
 
                 const inactiveBuffer = activeBuffer === 'A' ? 'B' : 'A';
-                const resolvedInactive = prepareAudioForSource(inactiveBuffer, url);
+                resolvedInactive = prepareAudioForSource(inactiveBuffer, url);
+                const incomingAudio = resolvedInactive;
                 if (crossfadeRequestIdRef.current !== currentCrossfadeId) return;
-                resolvedInactive.src = url;
-
-                inactiveAudio.volume = 0;
-                await inactiveAudio.play();
+                incomingAudio.src = url;
+                incomingAudio.volume = 0;
+                crossfadeIncomingAudioRef.current = incomingAudio;
+                crossfadeOutgoingAudioRef.current = activeAudio;
+                crossfadeBaseVolumeRef.current = Math.min(1.0, Math.max(0, effectiveVolume));
+                await incomingAudio.play();
+                if (crossfadeRequestIdRef.current !== currentCrossfadeId) {
+                    incomingAudio.pause();
+                    if (crossfadeIncomingAudioRef.current === incomingAudio) crossfadeIncomingAudioRef.current = null;
+                    if (crossfadeOutgoingAudioRef.current === activeAudio) crossfadeOutgoingAudioRef.current = null;
+                    return;
+                }
 
                 // Ramp volumes
                 const steps = 20;
@@ -1274,13 +1391,22 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
                 if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
                 fadeIntervalRef.current = setInterval(() => {
+                    if (crossfadeRequestIdRef.current !== currentCrossfadeId) {
+                        if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
+                        fadeIntervalRef.current = null;
+                        incomingAudio.pause();
+                        if (crossfadeOutgoingAudioRef.current === activeAudio) activeAudio.volume = crossfadeBaseVolumeRef.current;
+                        if (crossfadeIncomingAudioRef.current === resolvedInactive) crossfadeIncomingAudioRef.current = null;
+                        if (crossfadeOutgoingAudioRef.current === activeAudio) crossfadeOutgoingAudioRef.current = null;
+                        return;
+                    }
                     step++;
                     const progress = step / steps;
 
                     // Hardware volume scaled linearly during crossfade (booster gain is handled by audioEngine)
-                    const baseVol = Math.min(1.0, Math.max(0, effectiveVolume));
+                    const baseVol = crossfadeBaseVolumeRef.current;
                     activeAudio.volume = baseVol * (1 - progress);
-                    inactiveAudio.volume = baseVol * progress;
+                    incomingAudio.volume = baseVol * progress;
 
                     if (step >= steps) {
                         if (fadeIntervalRef.current) {
@@ -1290,6 +1416,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                         // Complete transition
                         activeAudio.pause();
                         activeAudio.currentTime = 0;
+                        crossfadeIncomingAudioRef.current = null;
+                        crossfadeOutgoingAudioRef.current = null;
                         setActiveBuffer(activeBuffer === 'A' ? 'B' : 'A');
                         setIsCrossfading(false);
 
@@ -1302,8 +1430,14 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     }
                 }, interval);
             } catch (err) {
-                console.error("Crossfade play failed", err);
-                setIsCrossfading(false);
+                if (crossfadeRequestIdRef.current === currentCrossfadeId) {
+                    resolvedInactive?.pause();
+                    if (crossfadeOutgoingAudioRef.current === activeAudio) activeAudio.volume = crossfadeBaseVolumeRef.current;
+                    crossfadeIncomingAudioRef.current = null;
+                    crossfadeOutgoingAudioRef.current = null;
+                    console.error("Crossfade play failed", err);
+                    setIsCrossfading(false);
+                }
             }
         };
 
@@ -1356,7 +1490,11 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         // If current source is ineligible for Web Audio, cap gain to 1.0
         const softwareGain = isSourceWebAudioEligible && effectiveVolume > 1.0 ? effectiveVolume : 1.0;
 
-        if (!isCrossfading) {
+        if (isCrossfading) {
+            // Keep the active fade responsive to volume changes and restore the
+            // latest user-selected level if the fade is cancelled.
+            crossfadeBaseVolumeRef.current = hardwareVolume;
+        } else {
             audioRefA.current.volume = hardwareVolume;
             audioRefB.current.volume = hardwareVolume;
         }
@@ -1382,6 +1520,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         if (nativePlaybackService.isAvailable) {
             if (Number.isFinite(time) && time >= 0) {
                 nativePositionRef.current = time;
+                publishPlaybackPosition({ songId: currentSongRef.current?.id || null, position: time, duration: nativeDurationRef.current, playbackRate: playbackSpeed }, true);
+                savePlaybackCheckpoint(currentSongRef.current?.id, time);
+                dispatch(setCurrentTime(time));
                 void nativePlaybackService.seekTo(time);
                 if (isHost && isJoined && !isInternalAction.current) broadcast('seek', { time });
             }
@@ -1390,6 +1531,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         const activeAudio = getActiveAudio();
         if (Number.isFinite(time) && time >= 0) {
             activeAudio.currentTime = time;
+            publishPlaybackPosition({ songId: currentSongRef.current?.id || null, position: time, duration: activeAudio.duration, playbackRate: activeAudio.playbackRate || 1 }, true);
+            savePlaybackCheckpoint(currentSongRef.current?.id, time);
+            dispatch(setCurrentTime(time));
             if (Number.isFinite(activeAudio.duration) && activeAudio.duration > 0) {
                 nativeMediaSession.updatePositionState(
                     activeAudio.duration,
@@ -1531,16 +1675,10 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     </div>
                     <div className="flex justify-between items-center py-2.5 px-4 md:py-3 md:px-4 lg:px-8 relative">
                         <div className="absolute top-0 left-6 right-6 md:left-0 md:right-0 hidden md:block">
-                            <input
-                                type="range"
-                                id="progress"
-                                min={0}
-                                max={100}
-                                step="0.1"
-                                defaultValue={0}
+                            <ProgressScrubber
                                 onChange={handleProgressChange}
-                                onClick={(e) => e.stopPropagation()}
-                                className="w-full h-[2px] md:h-[3px] cursor-pointer appearance-none bg-transparent"
+                                onClick={(event) => event.stopPropagation()}
+                                trackColor={uiTheme?.darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'}
                             />
                         </div>
                         {/* 1st div - Song Info */}
