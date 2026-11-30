@@ -441,7 +441,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         // Check if song is offline. Transfer a preloaded object URL to the active
         // slot when its track becomes current; never revoke a URL still in use.
         const offlineSong = await getOfflineSong(song.id);
-        if (offlineSong?.audioBlob) {
+        if (offlineSong?.audioBlob && offlineSong.audioBlob.size > 0) {
             if (isPreload) {
                 if (preloadSongIdRef.current === song.id && preloadBlobUrlRef.current) {
                     return preloadBlobUrlRef.current;
@@ -548,7 +548,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             // Resolve Image URL (Offline first)
             getOfflineSong(currentSong.id).then(offlineSong => {
                 let url = '';
-                if (offlineSong?.imageBlob) {
+                if (offlineSong?.imageBlob && offlineSong.imageBlob.size > 0) {
                     revokeImageBlob();
                     url = URL.createObjectURL(offlineSong.imageBlob);
                     currentBlobUrlsRef.current.image = url;
