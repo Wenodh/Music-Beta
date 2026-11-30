@@ -49,9 +49,17 @@ export const saveSongOffline = async (
     song: Song,
     audioBlob: Blob,
     imageBlob: Blob,
-    quality?: string
+    quality?: string,
+    signal?: AbortSignal
 ): Promise<void> => {
     const db = await initDB();
+    if (signal?.aborted) {
+        db.close();
+        const error = new Error('Download cancelled');
+        error.name = 'AbortError';
+        throw error;
+    }
+
     const offlineSong: OfflineSong = {
         ...song,
         audioBlob,
