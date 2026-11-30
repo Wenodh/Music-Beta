@@ -44,7 +44,7 @@ import Visualizer from './Visualizer';
 import MobileNowPlaying from './MobileNowPlaying';
 import Lyrics from './Lyrics';
 import ProgressScrubber from './ProgressScrubber';
-import { publishPlaybackPosition } from '../services/playbackPositionStore';
+import { getPlaybackPositionSnapshot, publishPlaybackPosition } from '../services/playbackPositionStore';
 import { savePlaybackCheckpoint } from '../services/playbackCheckpoint';
 import Marquee from './Marquee';
 import SessionModal from './modals/SessionModal';
@@ -964,7 +964,16 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             setIsSourceWebAudioEligible(isEligible);
 
             const resolvedAudio = prepareAudioForSource(activeBuffer, songUrl);
-            publishPlaybackPosition({ songId: targetSongId || null, position: resolvedAudio.currentTime || 0, duration: resolvedAudio.duration || 0, playbackRate: resolvedAudio.playbackRate || 1 }, true);
+            const previousPosition = getPlaybackPositionSnapshot();
+            const isSameTrack = previousPosition.songId === targetSongId;
+            publishPlaybackPosition({
+                songId: targetSongId || null,
+                // A newly selected track must not inherit the previous track's time
+                // while its new source is still being assigned/loaded.
+                position: isSameTrack ? resolvedAudio.currentTime || 0 : 0,
+                duration: isSameTrack ? resolvedAudio.duration || 0 : 0,
+                playbackRate: resolvedAudio.playbackRate || 1,
+            }, true);
 
             // Double check generation after potential element preparation
             if (activePlaybackRequestIdRef.current !== currentRequestId) return;
@@ -1220,10 +1229,10 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             }).catch(() => undefined);
             return;
         }
-        const audio = getActiveAudio();
-        if (audio && Number.isFinite(audio.currentTime) && audio.currentTime > 0) {
-            savePlaybackCheckpoint(currentSong?.id, audio.currentTime);
-            dispatch(setCurrentTime(audio.currentTime));
+        const position = getPlaybackPositionSnapshot();
+        if (currentSong?.id && position.songId === currentSong.id && position.position > 0) {
+            savePlaybackCheckpoint(currentSong.id, position.position);
+            dispatch(setCurrentTime(position.position));
         }
     }, [isPlaying, currentSong?.id, activeBuffer, dispatch]);
 
@@ -1239,11 +1248,11 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 }).catch(() => undefined);
                 return;
             }
-            const activeAudio = getActiveAudio();
-            if (activeAudio && Number.isFinite(activeAudio.currentTime) && activeAudio.currentTime > 0) {
-                const songId = currentSongRef.current?.id;
-                savePlaybackCheckpoint(songId, activeAudio.currentTime);
-                dispatch(setCurrentTime(activeAudio.currentTime));
+            const songId = currentSongRef.current?.id;
+            const position = getPlaybackPositionSnapshot();
+            if (songId && position.songId === songId && position.position > 0) {
+                savePlaybackCheckpoint(songId, position.position);
+                dispatch(setCurrentTime(position.position));
             }
         };
 
@@ -1263,8 +1272,11 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 }).catch(() => undefined);
                 return;
             }
-            const activeAudio = getActiveAudio();
-            savePlaybackCheckpoint(currentSongRef.current?.id, activeAudio.currentTime);
+            const songId = currentSongRef.current?.id;
+            const position = getPlaybackPositionSnapshot();
+            if (songId && position.songId === songId) {
+                savePlaybackCheckpoint(songId, position.position);
+            }
         }, 15000);
 
         window.addEventListener('beforeunload', savePosition);
