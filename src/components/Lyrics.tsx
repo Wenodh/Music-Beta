@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { musicApiService } from '../services/musicApiService';
+import { getConfiguredCacheTtl } from '../features/home/homePreferences';
 import { usePlaybackPosition } from '../hooks/usePlaybackPosition';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoClose, IoPlay, IoPause, IoPlaySkipBack, IoPlaySkipForward } from 'react-icons/io5';
@@ -44,7 +45,7 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
             if (cached) {
                 try {
                     const parsedData = JSON.parse(cached);
-                    if (Date.now() - Number(parsedData.timestamp || 0) < 7 * 24 * 60 * 60 * 1000) {
+                    if (Date.now() - Number(parsedData.timestamp || 0) < getConfiguredCacheTtl('lyrics')) {
                         setRawLyrics(parsedData.raw);
                         setParsedLyrics(parsedData.parsed);
                         setLoading(false);
