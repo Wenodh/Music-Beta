@@ -1389,7 +1389,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     const progress = step / steps;
 
                     // Hardware volume scaled linearly during crossfade (booster gain is handled by audioEngine)
-                    const baseVol = Math.min(1.0, Math.max(0, effectiveVolume));
+                    const baseVol = crossfadeBaseVolumeRef.current;
                     activeAudio.volume = baseVol * (1 - progress);
                     incomingAudio.volume = baseVol * progress;
 
@@ -1475,7 +1475,11 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         // If current source is ineligible for Web Audio, cap gain to 1.0
         const softwareGain = isSourceWebAudioEligible && effectiveVolume > 1.0 ? effectiveVolume : 1.0;
 
-        if (!isCrossfading) {
+        if (isCrossfading) {
+            // Keep the active fade responsive to volume changes and restore the
+            // latest user-selected level if the fade is cancelled.
+            crossfadeBaseVolumeRef.current = hardwareVolume;
+        } else {
             audioRefA.current.volume = hardwareVolume;
             audioRefB.current.volume = hardwareVolume;
         }
