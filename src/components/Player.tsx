@@ -243,12 +243,13 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const [activeBuffer, setActiveBuffer] = useState<'A' | 'B'>('A');
     const [isCrossfading, setIsCrossfading] = useState(false);
 
-    // Temporary playback diagnostics for Android WebView lifecycle investigation.
-    useEffect(() => {
-        const elements = [audioRefA.current, audioRefB.current];
+    // Diagnostic listeners follow the current audio refs, including replacements.
+    const diagnosticListenersRef = useRef<WeakMap<HTMLAudioElement, Array<{ eventName: string; handler: EventListener }>>>(new WeakMap());
+    const attachDiagnosticListeners = useCallback((audio: HTMLAudioElement, index: number) => {
+        if (diagnosticListenersRef.current.has(audio)) return;
         const eventNames = ['loadstart', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'play', 'playing', 'pause', 'waiting', 'stalled', 'suspend', 'emptied', 'abort', 'error', 'ended', 'timeupdate'];
-        const listeners = elements.map((audio, index) => eventNames.map((eventName) => {
-            const handler = () => {
+        const listeners = eventNames.map((eventName) => {
+            const handler: EventListener = () => {
                 const error = audio.error;
                 console.info('[PlaybackTrace] media event', {
                     buffer: index === 0 ? 'A' : 'B', event: eventName,
@@ -261,14 +262,28 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 });
             };
             audio.addEventListener(eventName, handler);
-            return [eventName, handler] as const;
-        }));
+            return { eventName, handler };
+        });
+        diagnosticListenersRef.current.set(audio, listeners);
+    }, []);
+
+    const detachDiagnosticListeners = useCallback((audio: HTMLAudioElement) => {
+        const listeners = diagnosticListenersRef.current.get(audio);
+        if (!listeners) return;
+        listeners.forEach(({ eventName, handler }) => audio.removeEventListener(eventName, handler));
+        diagnosticListenersRef.current.delete(audio);
+    }, []);
+
+    useEffect(() => {
+        attachDiagnosticListeners(audioRefA.current, 0);
+        attachDiagnosticListeners(audioRefB.current, 1);
         console.info('[PlaybackTrace] media listeners attached', { platform: Capacitor.getPlatform(), songId: currentSongRef.current?.id });
         return () => {
-            listeners.forEach((handlers, index) => handlers.forEach(([eventName, handler]) => elements[index].removeEventListener(eventName, handler)));
+            detachDiagnosticListeners(audioRefA.current);
+            detachDiagnosticListeners(audioRefB.current);
             console.info('[PlaybackTrace] media listeners detached', { songId: currentSongRef.current?.id });
         };
-    }, []);
+    }, [attachDiagnosticListeners, detachDiagnosticListeners]);
 
     useEffect(() => {
         console.info('[PlaybackTrace] Redux playback state', { songId: currentSong?.id, isPlaying, activeBuffer, preferredQuality, currentTime: savedCurrentTime });
@@ -358,12 +373,14 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             // If already captured by Web Audio, create a fresh un-captured HTMLAudioElement to prevent silent capture
             if (audioEngine.isElementCaptured(currentAudio)) {
                 unbindAudioListeners(currentAudio);
+                detachDiagnosticListeners(currentAudio);
                 currentAudio.pause();
                 currentAudio.removeAttribute('src');
                 currentAudio.load();
                 const freshAudio = new Audio();
                 configureAudioElement(freshAudio);
                 audioRef.current = freshAudio;
+                attachDiagnosticListeners(freshAudio, buffer === 'A' ? 0 : 1);
 
                 // If replacing the active buffer, bind listeners immediately
                 if (buffer === activeBuffer) {
@@ -375,7 +392,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             currentAudio.preservesPitch = true;
             return currentAudio;
         }
-    }, [activeBuffer, bindAudioListeners, configureAudioElement, playbackSpeed, unbindAudioListeners]);
+    }, [activeBuffer, attachDiagnosticListeners, bindAudioListeners, configureAudioElement, detachDiagnosticListeners, playbackSpeed, unbindAudioListeners]);
 
     // Synchronize playback speed across both audio buffers (accounting for temporary session drift correction)
     useEffect(() => {
