@@ -44,6 +44,7 @@ import Visualizer from './Visualizer';
 import MobileNowPlaying from './MobileNowPlaying';
 import Lyrics from './Lyrics';
 import ProgressScrubber from './ProgressScrubber';
+import VolumeSlider from './VolumeSlider';
 import { getPlaybackPositionSnapshot, publishPlaybackPosition } from '../services/playbackPositionStore';
 import { savePlaybackCheckpoint } from '../services/playbackCheckpoint';
 import Marquee from './Marquee';
@@ -1479,26 +1480,42 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         };
     }, [activeBuffer, currentSong, isGaplessEnabled, isCrossfading, crossfadeDuration, songs, effectiveVolume, dispatch, playNextInQueue, repeatMode, shuffle, isSongRadioEnabled, recommendations, sleepTimerMode, bindAudioListeners, unbindAudioListeners]);
 
-    // Update native or Web Audio output volume.
-    useEffect(() => {
+    // Keep all output paths behind one controller so slider previews and
+    // committed Redux values use identical native, HTMLAudio, and Web Audio rules.
+    const applyPlaybackVolume = useCallback((volume: number) => {
+        const safeVolume = Math.min(2.0, Math.max(0, Number.isFinite(volume) ? volume : 0.7));
         if (nativePlaybackService.isAvailable) {
-            void nativePlaybackService.setVolume(effectiveVolume);
+            void nativePlaybackService.setVolume(safeVolume).catch((error) => {
+                console.warn('[Player] Native volume update failed:', error);
+            });
             return;
         }
-        const hardwareVolume = Math.min(1.0, Math.max(0, effectiveVolume));
-        // If current source is ineligible for Web Audio, cap gain to 1.0
-        const softwareGain = isSourceWebAudioEligible && effectiveVolume > 1.0 ? effectiveVolume : 1.0;
+
+        const hardwareVolume = Math.min(1.0, safeVolume);
+        const softwareGain = isSourceWebAudioEligible && safeVolume > 1.0 ? safeVolume : 1.0;
 
         if (isCrossfading) {
-            // Keep the active fade responsive to volume changes and restore the
-            // latest user-selected level if the fade is cancelled.
+            // Preserve crossfade ownership while applying live volume previews.
             crossfadeBaseVolumeRef.current = hardwareVolume;
         } else {
             audioRefA.current.volume = hardwareVolume;
             audioRefB.current.volume = hardwareVolume;
         }
         audioEngine.setBoosterGain(softwareGain);
-    }, [effectiveVolume, isCrossfading, isSourceWebAudioEligible]);
+    }, [isCrossfading, isSourceWebAudioEligible]);
+
+    const handleVolumePreview = useCallback((volume: number) => {
+        // Changing the target while muted must not make audio audible.
+        if (!isMuted) applyPlaybackVolume(volume);
+    }, [applyPlaybackVolume, isMuted]);
+
+    const handleVolumeCommit = useCallback((volume: number) => {
+        dispatch(setVolume(volume));
+    }, [dispatch]);
+
+    useEffect(() => {
+        applyPlaybackVolume(effectiveVolume);
+    }, [effectiveVolume, applyPlaybackVolume]);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -1686,6 +1703,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                 onChange={handleProgressChange}
                                 onClick={(event) => event.stopPropagation()}
                                 trackColor={uiTheme?.darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'}
+                                accentColor={uiTheme?.accentColor || 'var(--accent-color, #ef4444)'}
+                                isPlaying={isPlaying}
+                                songId={currentSong?.id}
                             />
                         </div>
                         {/* 1st div - Song Info */}
@@ -2196,40 +2216,15 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                         isVolumeVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
                                     }`}
                                 >
-                                    <div className="h-36 flex flex-col items-center justify-between py-1 select-none">
-                                        <span className={`text-[11px] font-black ${effectiveVolume > 1.0 ? 'text-amber-500' : 'text-gray-600 dark:text-gray-300'}`}>
-                                            {Math.round(effectiveVolume * 100)}%
-                                        </span>
-                                        {effectiveVolume > 1.0 && (
-                                            <span className="text-[9px] font-bold px-1 rounded bg-amber-500/20 text-amber-500">
-                                                BOOST
-                                            </span>
-                                        )}
-                                        {/* Cross-browser vertical slider wrapper using standards-compliant CSS rotation */}
-                                        <div className="relative w-8 h-24 flex items-center justify-center my-1">
-                                            {/* Midpoint 100% normal volume marker */}
-                                            <div
-                                                className="absolute right-0 w-2 h-[2px] bg-gray-400 dark:bg-gray-500 pointer-events-none rounded-full"
-                                                style={{ bottom: '50%' }}
-                                                title="100% Standard Ceiling"
-                                            />
-                                            <input
-                                                type="range"
-                                                min="0"
-                                                max="2"
-                                                step="0.01"
-                                                value={effectiveVolume}
-                                                aria-label="Volume with Booster"
-                                                onChange={(e) => dispatch(setVolume(parseFloat(e.target.value)))}
-                                                className={`w-24 h-2 rounded-lg cursor-pointer -rotate-90 origin-center ${
-                                                    effectiveVolume > 1.0 ? 'accent-amber-500' : 'accent-primary'
-                                                }`}
-                                            />
-                                        </div>
-                                        <span className="text-[9px] font-bold text-gray-400">
-                                            {isMuted ? 'MUTED' : '0%'}
-                                        </span>
-                                    </div>
+                                    <VolumeSlider
+                                        value={effectiveVolume}
+                                        isMuted={isMuted}
+                                        boostAvailable={isSourceWebAudioEligible}
+                                        orientation="vertical"
+                                        onPreview={handleVolumePreview}
+                                        onCommit={handleVolumeCommit}
+                                        sliderClassName="w-24 h-2 rounded-lg cursor-pointer -rotate-90 origin-center"
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -2246,6 +2241,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             imageUrl={imageUrl || ''}
             audioRefs={[audioRefA, audioRefB]}
             isBoosterAvailable={isSourceWebAudioEligible}
+            onVolumePreview={handleVolumePreview}
+            onVolumeCommit={handleVolumeCommit}
             onOpenSession={() => dispatch(setSessionModalOpen(true))}
         />
 

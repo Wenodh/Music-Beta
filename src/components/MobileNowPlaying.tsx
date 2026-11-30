@@ -15,6 +15,8 @@ import { playMusic, setCurrentTime, setPlaybackSpeed, setVisualizerStyle, nextSo
 import { toggleFavoriteCloud } from '../features/library/libraryActions';
 import { openPlaylistModal, setEqualizerOpen } from '../features/ui/uiSlice';
 import Visualizer from './Visualizer';
+import ProgressScrubber from './ProgressScrubber';
+import VolumeSlider from './VolumeSlider';
 import Lyrics from './Lyrics';
 import { QueueContent } from './QueueContent';
 import { useBackHandler } from '../hooks/useBackHandler';
@@ -29,6 +31,8 @@ interface MobileNowPlayingProps {
     imageUrl: string;
     audioRefs: React.RefObject<HTMLAudioElement>[];
     isBoosterAvailable?: boolean;
+    onVolumePreview?: (volume: number) => void;
+    onVolumeCommit?: (volume: number) => void;
     onOpenSession?: () => void;
 }
 
@@ -41,6 +45,8 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     imageUrl,
     audioRefs,
     isBoosterAvailable = true,
+    onVolumePreview = () => undefined,
+    onVolumeCommit = () => undefined,
     onOpenSession
 }) => {
     const dispatch = useAppDispatch();
@@ -134,7 +140,6 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     if (!currentSong) return null;
 
     const duration = parseFloat(currentSong.duration?.toString() || '0');
-    const progress = (currentTime / (duration || 1)) * 100;
 
     const formatTime = (time: number) => {
         const mins = Math.floor(time / 60);
@@ -251,39 +256,16 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 data-testid="expanded-volume-control"
                                 className="flex flex-col items-center justify-between h-[210px] xs:h-[230px] sm:h-[260px] w-11 xs:w-12 sm:w-14 py-3 px-1 rounded-2xl sm:rounded-3xl bg-black/40 backdrop-blur-xl border border-white/10 shadow-2xl select-none shrink-0"
                             >
-                                <span className={`text-[10px] xs:text-[11px] font-black tracking-wider ${effectiveVolume > 1.0 ? 'text-amber-400' : 'text-gray-300'}`}>
-                                    {Math.round(effectiveVolume * 100)}%
-                                </span>
-                                {effectiveVolume > 1.0 && (
-                                    <span className={`text-[7.5px] xs:text-[8.5px] font-extrabold px-1 py-0.2 rounded-full border ${
-                                        isBoosterAvailable
-                                            ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                                            : 'bg-red-500/20 text-red-400 border-red-500/30'
-                                    }`}>
-                                        {isBoosterAvailable ? 'BOOST' : '100%'}
-                                    </span>
-                                )}
                                 <div className="relative flex-1 flex items-center justify-center py-2 w-full">
-                                    {/* 100% normal indicator tick mark */}
-                                    <div
-                                        className="absolute right-1 w-2 h-[2px] bg-white/40 pointer-events-none rounded-full"
-                                        style={{ bottom: '50%' }}
-                                        title="100% (Normal Ceiling)"
+                                    <VolumeSlider
+                                        value={effectiveVolume}
+                                        isMuted={isMuted}
+                                        boostAvailable={isBoosterAvailable}
+                                        orientation="vertical"
+                                        onPreview={onVolumePreview}
+                                        onCommit={onVolumeCommit}
+                                        sliderClassName="w-28 xs:w-32 sm:w-36 h-2.5 -rotate-90 origin-center rounded-lg appearance-none cursor-pointer transition-colors bg-white/15"
                                     />
-                                    <div className="h-32 xs:h-36 sm:h-40 w-8 flex items-center justify-center relative">
-                                        <input
-                                            type="range"
-                                            min="0"
-                                            max="2"
-                                            step="0.01"
-                                            value={effectiveVolume}
-                                            onChange={(e) => dispatch(setVolume(parseFloat(e.target.value)))}
-                                            aria-label="Volume with Booster"
-                                            className={`w-28 xs:w-32 sm:w-36 h-2.5 -rotate-90 origin-center rounded-lg appearance-none cursor-pointer transition-colors ${
-                                                effectiveVolume > 1.0 ? 'accent-amber-400 bg-white/15' : 'accent-primary bg-white/15'
-                                            }`}
-                                        />
-                                    </div>
                                 </div>
                                 <button
                                     type="button"
@@ -316,13 +298,13 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
 
                             {/* Progress */}
                             <div className="w-full">
-                                <input
-                                    type="range"
-                                    min={0} max={100} step="0.1"
-                                    value={progress}
+                                <ProgressScrubber
                                     onChange={handleProgressChange}
-                                    className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-primary mb-3"
-                                    style={{ background: `linear-gradient(to right, ${theme.accentColor} 0%, ${theme.accentColor} ${progress}%, rgba(255,255,255,0.1) ${progress}%, rgba(255,255,255,0.1) 100%)` }}
+                                    trackColor="rgba(255,255,255,0.1)"
+                                    accentColor={theme.accentColor}
+                                    className="w-full h-1.5 rounded-full appearance-none cursor-pointer mb-3"
+                                    isPlaying={isPlaying}
+                                    songId={currentSong.id}
                                 />
                                 <div className="flex justify-between text-[10px] sm:text-xs font-bold text-gray-400 px-1">
                                     <span>{formatTime(currentTime)}</span>
@@ -650,34 +632,22 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                                 </p>
                                             </div>
                                         </div>
-                                        <span className={`text-xl font-black ${effectiveVolume > 1.0 ? 'text-amber-400' : 'text-primary'}`}>
-                                            {Math.round(effectiveVolume * 100)}%
-                                        </span>
+
                                     </div>
 
-                                    {/* Continuous 0-200% Slider with 100% midpoint mark */}
-                                    <div className="relative mb-6 px-1">
-                                        <div
-                                            className="absolute top-1/2 -translate-y-1/2 w-1.5 h-4 bg-white/30 rounded-full pointer-events-none"
-                                            style={{ left: '50%' }}
-                                            title="100% Standard Ceiling"
-                                        />
-                                        <input
-                                            type="range"
-                                            min="0"
-                                            max="2"
-                                            step="0.01"
-                                            value={effectiveVolume}
-                                            onChange={(e) => dispatch(setVolume(parseFloat(e.target.value)))}
-                                            className={`w-full h-3 rounded-lg appearance-none cursor-pointer bg-white/10 ${
-                                                effectiveVolume > 1.0 ? 'accent-amber-400' : 'accent-primary'
-                                            }`}
-                                        />
-                                        <div className="flex justify-between text-[11px] font-bold text-gray-400 mt-2 px-1">
-                                            <span>0%</span>
-                                            <span className="text-gray-300">100% (Standard)</span>
-                                            <span className="text-amber-400">200% (Boost)</span>
-                                        </div>
+                                    {/* Shared local slider previews; Redux is committed once per interaction. */}
+                                    <VolumeSlider
+                                        value={effectiveVolume}
+                                        isMuted={isMuted}
+                                        orientation="horizontal"
+                                        onPreview={onVolumePreview}
+                                        onCommit={onVolumeCommit}
+                                        sliderClassName="w-full h-3 rounded-lg appearance-none cursor-pointer bg-white/10"
+                                    />
+                                    <div className="flex justify-between text-[11px] font-bold text-gray-400 -mt-4 mb-6 px-1">
+                                        <span>0%</span>
+                                        <span className="text-gray-300">100% (Standard)</span>
+                                        <span className="text-amber-400">200% (Boost)</span>
                                     </div>
 
                                     {/* Quick Presets */}
