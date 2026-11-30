@@ -115,20 +115,7 @@ const MainSection: React.FC = () => {
                     enabled.latestSongs ? fetchFeed(`${songsUrl}?query=${encodeURIComponent(language + ' New Songs')}&page=0&limit=60`) : Promise.resolve({ data: { data: { results: [] } }, provider: 'skipped' }),
                 ]);
 
-                const artistResultsPromise = coreResultsPromise.then(async () => {
-                    const settled: PromiseSettledResult<any>[] = [];
-                    for (let index = 0; index < artistsToFetch.length; index += 2) {
-                        if (signal.aborted) break;
-                        const batch = artistsToFetch.slice(index, index + 2);
-                        const batchResults = await Promise.allSettled(batch.map(name =>
-                            fetchFeed(`${sanitizedSearchArtist}${sanitizedSearchArtist.includes('?') ? '&' : '?'}query=${encodeURIComponent(name)}&limit=1`, false)
-                        ));
-                        settled.push(...batchResults);
-                    }
-                    return settled;
-                });
-
-                const [results, artistsResults] = await Promise.all([coreResultsPromise, artistResultsPromise]);
+                const results = await coreResultsPromise;
 
                 if (signal.aborted) return;
 
@@ -141,11 +128,6 @@ const MainSection: React.FC = () => {
                 const chillRes = results[6];
                 const workoutRes = results[7];
                 const latestSongsRes = results[8];
-
-                const artistList = artistsResults
-                    .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
-                    .map(r => r.value.data.data.results?.[0])
-                    .filter(Boolean);
 
                 const deduplicateSongs = (songs: any[]) => {
                     const seen = new Set();
@@ -168,7 +150,7 @@ const MainSection: React.FC = () => {
                     albums: albumsRes.status === 'fulfilled' ? (albumsRes.value.data.data.results || []) : [],
                     songs: trendingSongs,
                     playlists: playlistsRes.status === 'fulfilled' ? (playlistsRes.value.data.data.results || []) : [],
-                    artists: artistList,
+                    artists: [],
                     meditation: meditationRes.status === 'fulfilled' ? (meditationRes.value.data.data.results || []) : [],
                     work: workRes.status === 'fulfilled' ? (workRes.value.data.data.results || []) : [],
                     devPicks: devPicksRes.status === 'fulfilled' ? (devPicksRes.value.data.data.songs || []) : [],
@@ -198,28 +180,29 @@ const MainSection: React.FC = () => {
                 refreshField(workoutRes, 'workout', payload => payload.data?.results || []);
                 refreshField(latestSongsRes, 'latestSongs', payload => deduplicateSongs(payload.data?.results || []).slice(0, 50));
 
-                artistsResults.forEach((result, index) => {
-                    if (result.status !== 'fulfilled' || !result.value.refreshPromise) return;
-                    refreshes.push(result.value.refreshPromise.then((freshResponse: any) => {
-                        if (signal.aborted) return freshResponse;
-                        const freshArtist = freshResponse.data.data?.results?.[0];
-                        if (freshArtist) {
-                            const previousArtist = result.value.data.data?.results?.[0];
-                            const artistName = artistsToFetch[index];
-                            setData(previous => {
-                                const artists = [...previous.artists];
-                                const existingIndex = artists.findIndex(artist =>
-                                    (previousArtist?.id && artist.id === previousArtist.id) ||
-                                    (artistName && artist.name?.toLowerCase() === artistName.toLowerCase())
-                                );
-                                if (existingIndex >= 0) artists[existingIndex] = freshArtist;
-                                else artists.push(freshArtist);
-                                return { ...previous, artists };
+                // Featured artists are non-critical to first paint. Fetch them after
+                // the feed is visible, two at a time, and patch the section once complete.
+                if (artistsToFetch.length > 0) {
+                    void (async () => {
+                        const backgroundArtists: any[] = [];
+                        for (let index = 0; index < artistsToFetch.length; index += 2) {
+                            if (signal.aborted) return;
+                            const batch = artistsToFetch.slice(index, index + 2);
+                            const batchResults = await Promise.allSettled(batch.map(name =>
+                                fetchFeed(`${sanitizedSearchArtist}${sanitizedSearchArtist.includes('?') ? '&' : '?'}query=${encodeURIComponent(name)}&limit=1`, false)
+                            ));
+                            batchResults.forEach(result => {
+                                if (result.status === 'fulfilled') {
+                                    const artist = result.value.data.data?.results?.[0];
+                                    if (artist) backgroundArtists.push(artist);
+                                }
                             });
                         }
-                        return freshResponse;
-                    }));
-                });
+                        if (!signal.aborted) {
+                            setData(previous => ({ ...previous, artists: backgroundArtists }));
+                        }
+                    })();
+                }
 
                 // Keep the stale banner until all background refreshes have settled successfully.
                 if (refreshes.length) {
