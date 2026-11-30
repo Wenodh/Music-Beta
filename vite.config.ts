@@ -34,13 +34,16 @@ export default defineConfig({
                 globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
                 runtimeCaching: [
                     {
-                        urlPattern: /^https:\/\/jiosaavn-api-cyan-theta\.vercel\.app\/api\/.*/i,
+                        // Cache JSON API responses from both configured providers, never audio streams.
+                        urlPattern: /^https:\/\/(?:elitejiosaavn-api|jiosaavn-api-cyan-theta)\.vercel\.app\/api\/.*/i,
                         handler: 'NetworkFirst',
                         options: {
-                            cacheName: 'api-cache',
+                            cacheName: 'jiosaavn-json-api-v1',
+                            networkTimeoutSeconds: 4,
+                            cacheableResponse: { statuses: [0, 200] },
                             expiration: {
-                                maxEntries: 100,
-                                maxAgeSeconds: 60 * 60 * 24 // 24 hours
+                                maxEntries: 200,
+                                maxAgeSeconds: 60 * 60 * 24
                             }
                         }
                     },
