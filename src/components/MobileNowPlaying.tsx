@@ -256,39 +256,16 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 data-testid="expanded-volume-control"
                                 className="flex flex-col items-center justify-between h-[210px] xs:h-[230px] sm:h-[260px] w-11 xs:w-12 sm:w-14 py-3 px-1 rounded-2xl sm:rounded-3xl bg-black/40 backdrop-blur-xl border border-white/10 shadow-2xl select-none shrink-0"
                             >
-                                <span className={`text-[10px] xs:text-[11px] font-black tracking-wider ${effectiveVolume > 1.0 ? 'text-amber-400' : 'text-gray-300'}`}>
-                                    {Math.round(effectiveVolume * 100)}%
-                                </span>
-                                {effectiveVolume > 1.0 && (
-                                    <span className={`text-[7.5px] xs:text-[8.5px] font-extrabold px-1 py-0.2 rounded-full border ${
-                                        isBoosterAvailable
-                                            ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                                            : 'bg-red-500/20 text-red-400 border-red-500/30'
-                                    }`}>
-                                        {isBoosterAvailable ? 'BOOST' : '100%'}
-                                    </span>
-                                )}
                                 <div className="relative flex-1 flex items-center justify-center py-2 w-full">
-                                    {/* 100% normal indicator tick mark */}
-                                    <div
-                                        className="absolute right-1 w-2 h-[2px] bg-white/40 pointer-events-none rounded-full"
-                                        style={{ bottom: '50%' }}
-                                        title="100% (Normal Ceiling)"
+                                    <VolumeSlider
+                                        value={effectiveVolume}
+                                        isMuted={isMuted}
+                                        boostAvailable={isBoosterAvailable}
+                                        orientation="vertical"
+                                        onPreview={onVolumePreview}
+                                        onCommit={onVolumeCommit}
+                                        sliderClassName="w-28 xs:w-32 sm:w-36 h-2.5 -rotate-90 origin-center rounded-lg appearance-none cursor-pointer transition-colors bg-white/15"
                                     />
-                                    <div className="h-32 xs:h-36 sm:h-40 w-8 flex items-center justify-center relative">
-                                        <input
-                                            type="range"
-                                            min="0"
-                                            max="2"
-                                            step="0.01"
-                                            value={effectiveVolume}
-                                            onChange={(e) => dispatch(setVolume(parseFloat(e.target.value)))}
-                                            aria-label="Volume with Booster"
-                                            className={`w-28 xs:w-32 sm:w-36 h-2.5 -rotate-90 origin-center rounded-lg appearance-none cursor-pointer transition-colors ${
-                                                effectiveVolume > 1.0 ? 'accent-amber-400 bg-white/15' : 'accent-primary bg-white/15'
-                                            }`}
-                                        />
-                                    </div>
                                 </div>
                                 <button
                                     type="button"
