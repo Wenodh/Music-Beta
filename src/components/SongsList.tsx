@@ -1,7 +1,7 @@
 import React from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
 import { playMusic } from '../features/musicplayer/musicPlayerSlice';
-import { addDownloadedId, removeDownloadedId } from '../features/library/librarySlice';
+import { removeDownloadedId } from '../features/library/librarySlice';
 import { toggleFavoriteCloud } from '../features/library/libraryActions';
 import { openPlaylistModal, showToast } from '../features/ui/uiSlice';
 import { LuHardDriveDownload, LuCircleCheck } from 'react-icons/lu';
