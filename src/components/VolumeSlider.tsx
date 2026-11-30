@@ -31,6 +31,14 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
         setPreviewValue(nextValue);
     }, [value]);
 
+    // If the control disappears mid-drag, restore the last committed output.
+    useEffect(() => () => {
+        if (isInteractingRef.current) {
+            isInteractingRef.current = false;
+            onPreview(clampVolume(value));
+        }
+    }, [onPreview, value]);
+
     const updatePreview = (rawValue: string) => {
         const nextValue = clampVolume(Number.parseFloat(rawValue));
         previewValueRef.current = nextValue;
