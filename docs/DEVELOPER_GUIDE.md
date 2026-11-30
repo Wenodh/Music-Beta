@@ -390,3 +390,9 @@ Vibe On Phase 2 establishes a complete social music experience across profiles, 
 * Guests use local user codes (`anon-xxxxxxx`) and IndexedDB (`vibeon_friends`).
 * Guests retain full access to local contacts, local call history, and P2P communication.
 * When guests authenticate, `migrateGuestData` provides a safe migration path that imports valid contacts without corrupting or duplicating records.
+
+
+### 6. Sync and Notification Failure Semantics
+* `uploadSettings` and `fetchSettings` now reject their async thunks when Supabase operations fail. Callers must inspect the thunk result or use `.unwrap()` when a dependent operation must wait for success; do not treat a rejected sync as successful.
+* The `send-push-notification` Supabase Edge Function is intentionally fail-closed and returns HTTP `501 not_implemented` until authenticated sender/recipient authorization, subscription lookup, actual Web Push delivery, and idempotency are implemented. It must not report a notification as delivered when no transport has run. In-app notifications remain the fallback.
+* Download attempts have a bounded 120-second timeout. Timed-out attempts enter the existing bounded retry policy; user cancellation remains distinct from a timeout.
