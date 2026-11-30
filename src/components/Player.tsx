@@ -199,6 +199,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const preloadBlobUrlRef = useRef<string | undefined>(undefined);
     const preloadSongIdRef = useRef<string | null>(null);
     const fadeIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const crossfadeIncomingAudioRef = useRef<HTMLAudioElement | null>(null);
+    const crossfadeOutgoingAudioRef = useRef<HTMLAudioElement | null>(null);
+    const crossfadeBaseVolumeRef = useRef(1);
 
     const revokeAudioBlob = useCallback(() => {
         if (currentBlobUrlsRef.current.audio) {
@@ -848,6 +851,12 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             crossfadeRequestIdRef.current += 1;
             if (fadeIntervalRef.current) window.clearInterval(fadeIntervalRef.current);
             fadeIntervalRef.current = null;
+            crossfadeIncomingAudioRef.current?.pause();
+            crossfadeIncomingAudioRef.current = null;
+            if (crossfadeOutgoingAudioRef.current) {
+                crossfadeOutgoingAudioRef.current.volume = crossfadeBaseVolumeRef.current;
+            }
+            crossfadeOutgoingAudioRef.current = null;
         };
     }, [currentSong?.id]);
 
@@ -1279,9 +1288,14 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 if (crossfadeRequestIdRef.current !== currentCrossfadeId) return;
                 resolvedInactive.src = url;
                 resolvedInactive.volume = 0;
+                crossfadeIncomingAudioRef.current = resolvedInactive;
+                crossfadeOutgoingAudioRef.current = activeAudio;
+                crossfadeBaseVolumeRef.current = Math.min(1.0, Math.max(0, effectiveVolume));
                 await resolvedInactive.play();
                 if (crossfadeRequestIdRef.current !== currentCrossfadeId) {
                     resolvedInactive.pause();
+                    if (crossfadeIncomingAudioRef.current === resolvedInactive) crossfadeIncomingAudioRef.current = null;
+                    if (crossfadeOutgoingAudioRef.current === activeAudio) crossfadeOutgoingAudioRef.current = null;
                     return;
                 }
 
@@ -1296,6 +1310,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                         if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
                         fadeIntervalRef.current = null;
                         resolvedInactive.pause();
+                        if (crossfadeOutgoingAudioRef.current === activeAudio) activeAudio.volume = crossfadeBaseVolumeRef.current;
+                        if (crossfadeIncomingAudioRef.current === resolvedInactive) crossfadeIncomingAudioRef.current = null;
+                        if (crossfadeOutgoingAudioRef.current === activeAudio) crossfadeOutgoingAudioRef.current = null;
                         return;
                     }
                     step++;
@@ -1314,6 +1331,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                         // Complete transition
                         activeAudio.pause();
                         activeAudio.currentTime = 0;
+                        crossfadeIncomingAudioRef.current = null;
+                        crossfadeOutgoingAudioRef.current = null;
                         setActiveBuffer(activeBuffer === 'A' ? 'B' : 'A');
                         setIsCrossfading(false);
 
@@ -1327,6 +1346,10 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 }, interval);
             } catch (err) {
                 if (crossfadeRequestIdRef.current === currentCrossfadeId) {
+                    resolvedInactive?.pause();
+                    if (crossfadeOutgoingAudioRef.current === activeAudio) activeAudio.volume = crossfadeBaseVolumeRef.current;
+                    crossfadeIncomingAudioRef.current = null;
+                    crossfadeOutgoingAudioRef.current = null;
                     console.error("Crossfade play failed", err);
                     setIsCrossfading(false);
                 }
