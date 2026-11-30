@@ -122,41 +122,45 @@ export class DownloadManagerService {
      * Resolves the best audio URL and quality for a song given preferred quality.
      */
     public resolveAudioUrl(song: Song, preferredQuality: string = this.preferredQuality): { url: string; quality: string } | null {
-        const musicData = song.downloadUrl || song.music;
+        // Some provider responses include an empty or partial downloadUrl while
+        // music still contains a usable source. Try both instead of trusting
+        // the first truthy value.
+        const sources = [song.downloadUrl, song.music];
 
-        if (Array.isArray(musicData) && musicData.length > 0) {
-            // Find exact match first
-            const exact = musicData.find((d: any) => d.quality === preferredQuality);
-            if (exact && exact.url) {
-                return { url: exact.url, quality: exact.quality };
-            }
+        for (const source of sources) {
+            if (Array.isArray(source)) {
+                const available = source.filter(
+                    (item: any) => typeof item?.url === 'string' && item.url.trim()
+                );
+                if (available.length === 0) continue;
 
-            // Find closest available quality
-            const prefIndex = QUALITY_ORDER.indexOf(preferredQuality);
-            let bestMatch = musicData[musicData.length - 1]; // Default to highest
-
-            if (prefIndex !== -1) {
-                // Find closest quality in order
-                let minDiff = Infinity;
-                for (const item of musicData) {
-                    const itemIdx = QUALITY_ORDER.indexOf(item.quality);
-                    if (itemIdx !== -1) {
-                        const diff = Math.abs(itemIdx - prefIndex);
-                        if (diff < minDiff) {
-                            minDiff = diff;
-                            bestMatch = item;
-                        }
-                    }
+                const exact = available.find((item: any) => item.quality === preferredQuality);
+                if (exact) {
+                    return { url: exact.url.trim(), quality: exact.quality || preferredQuality };
                 }
+
+                const preferredIndex = QUALITY_ORDER.indexOf(preferredQuality);
+                const bestMatch = preferredIndex === -1
+                    ? available[available.length - 1]
+                    : available.reduce((best: any, item: any) => {
+                        const bestIndex = QUALITY_ORDER.indexOf(best.quality);
+                        const itemIndex = QUALITY_ORDER.indexOf(item.quality);
+                        if (itemIndex === -1) return best;
+                        if (bestIndex === -1 || Math.abs(itemIndex - preferredIndex) < Math.abs(bestIndex - preferredIndex)) {
+                            return item;
+                        }
+                        return best;
+                    }, available[0]);
+
+                return {
+                    url: bestMatch.url.trim(),
+                    quality: bestMatch.quality || preferredQuality,
+                };
             }
 
-            if (bestMatch && bestMatch.url) {
-                return { url: bestMatch.url, quality: bestMatch.quality || preferredQuality };
+            if (typeof source === 'string' && source.trim()) {
+                return { url: source.trim(), quality: preferredQuality };
             }
-        }
-
-        if (typeof musicData === 'string' && musicData.trim()) {
-            return { url: musicData, quality: preferredQuality };
         }
 
         return null;
