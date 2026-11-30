@@ -248,8 +248,14 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const attachDiagnosticListeners = useCallback((audio: HTMLAudioElement, index: number) => {
         if (diagnosticListenersRef.current.has(audio)) return;
         const eventNames = ['loadstart', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'play', 'playing', 'pause', 'waiting', 'stalled', 'suspend', 'emptied', 'abort', 'error', 'ended', 'timeupdate'];
+        let lastTimeupdateLogAt = 0;
         const listeners = eventNames.map((eventName) => {
             const handler: EventListener = () => {
+                if (eventName === 'timeupdate') {
+                    const now = Date.now();
+                    if (now - lastTimeupdateLogAt < 5000) return;
+                    lastTimeupdateLogAt = now;
+                }
                 const error = audio.error;
                 console.info('[PlaybackTrace] media event', {
                     buffer: index === 0 ? 'A' : 'B', event: eventName,
