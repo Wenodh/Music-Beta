@@ -97,7 +97,11 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
                     {Math.round(previewValue * 100)}%
                 </span>
                 {previewValue > 1 && (
-                    <span className="text-[9px] font-bold px-1 rounded bg-amber-500/20 text-amber-500">
+                    <span className={`text-[9px] font-bold px-1 rounded ${
+                        boostAvailable
+                            ? 'bg-amber-500/20 text-amber-500'
+                            : 'bg-red-500/20 text-red-400'
+                    }`}>
                         {boostAvailable ? 'BOOST' : '100%'}
                     </span>
                 )}
