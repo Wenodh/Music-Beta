@@ -176,7 +176,10 @@ export class MusicApiService {
             const oldest = [...this.memoryCache.values()]
                 .sort((a, b) => (a.lastAccessedAt ?? a.timestamp) - (b.lastAccessedAt ?? b.timestamp))
                 .slice(0, this.memoryCache.size - MAX_CACHE_ENTRIES);
-            oldest.forEach((item) => this.memoryCache.delete(item.key));
+            oldest.forEach((item) => {
+                this.memoryCache.delete(item.key);
+                this.lastAccessWriteAt.delete(item.key);
+            });
         }
 
         try {
