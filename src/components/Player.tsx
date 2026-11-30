@@ -910,6 +910,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             setIsSourceWebAudioEligible(isEligible);
 
             const resolvedAudio = prepareAudioForSource(activeBuffer, songUrl);
+            publishPlaybackPosition({ songId: targetSongId || null, position: resolvedAudio.currentTime || 0, duration: resolvedAudio.duration || 0, playbackRate: resolvedAudio.playbackRate || 1 }, true);
 
             // Double check generation after potential element preparation
             if (activePlaybackRequestIdRef.current !== currentRequestId) return;
@@ -1152,6 +1153,16 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     // Throttle both persistence and Media Session bridge updates. Browsers only
     // need periodic position snapshots; sending one on every timeupdate is noisy.
     const lastPositionStateUpdateRef = useRef<number>(0);
+
+    // Persist a compact checkpoint only at meaningful lifecycle boundaries.
+    useEffect(() => {
+        if (isPlaying) return;
+        const audio = getActiveAudio();
+        if (audio && Number.isFinite(audio.currentTime) && audio.currentTime > 0) {
+            savePlaybackCheckpoint(currentSong?.id, audio.currentTime);
+            dispatch(setCurrentTime(audio.currentTime));
+        }
+    }, [isPlaying, currentSong?.id, activeBuffer, dispatch]);
 
     // Save playback position on pause, unload, and backgrounding
     useEffect(() => {
