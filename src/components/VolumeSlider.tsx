@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 
 type VolumeSliderProps = {
     value: number;
@@ -127,4 +127,4 @@ const VolumeSlider: React.FC<VolumeSliderProps> = ({
     );
 };
 
-export default VolumeSlider;
+export default memo(VolumeSlider);
