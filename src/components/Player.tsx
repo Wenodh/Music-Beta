@@ -2223,6 +2223,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                     <VolumeSlider
                                         value={effectiveVolume}
                                         isMuted={isMuted}
+                                        boostAvailable={isSourceWebAudioEligible}
                                         orientation="vertical"
                                         onPreview={handleVolumePreview}
                                         onCommit={handleVolumeCommit}
