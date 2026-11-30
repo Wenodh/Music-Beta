@@ -5,7 +5,6 @@ import { FaPlay, FaPause } from 'react-icons/fa';
 import { HiSpeakerWave, HiSpeakerXMark } from 'react-icons/hi2';
 import { LuHardDriveDownload } from 'react-icons/lu';
 import { audioEngine, isWebAudioEligibleSource } from '../services/audioEngine';
-import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 import { IoEllipsisVertical } from 'react-icons/io5';
 import { RiShareForwardLine } from 'react-icons/ri';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -40,6 +39,7 @@ import { nativeMediaSession } from '../services/nativeMediaSessionService';
 import { nativePlaybackService } from '../services/nativePlaybackService';
 import { setRecommendations, setQueueOpen } from '../features/musicplayer/musicPlayerSlice';
 import { getOfflineSong } from '../utils/db';
+import { downloadManager } from '../services/downloadManager';
 import Visualizer from './Visualizer';
 import MobileNowPlaying from './MobileNowPlaying';
 import Lyrics from './Lyrics';
@@ -74,7 +74,6 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         });
         dispatch(pauseMusic());
     }, [dispatch]);
-    const [isDownloading, setIsDownloading] = useState(false);
     const [isVolumeVisible, setIsVolumeVisible] = useState(false);
     const [seekAnimation, setSeekAnimation] = useState<'forward' | 'backward' | null>(null);
     const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
@@ -96,7 +95,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const effectiveVolume = isMuted ? 0 : (typeof reduxVolume === 'number' && !isNaN(reduxVolume) ? reduxVolume : 0.7);
 
     const { isLyricsOpen, isPlayerExpanded, isSessionModalOpen, theme: uiTheme } = useAppSelector((state) => state.ui);
-    const { favorites } = useAppSelector((state) => state.library);
+    const { favorites, downloadedIds } = useAppSelector((state) => state.library);
     const { isCallActive, incomingCall } = useAppSelector((state) => state.friends);
     const wasPlayingBeforeCallRef = useRef<boolean>(false);
     const wasPlayingBeforeAudioFocusLossRef = useRef<boolean>(false);
@@ -1577,22 +1576,30 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         setTimeout(() => setSeekAnimation(null), 500);
     };
 
-    const handleDownloadSong = async (url: string) => {
-        if (!url) return;
-        setIsDownloading(true);
+    const handleSaveForOffline = async () => {
+        if (!currentSong) return;
+
         try {
-            const res = await fetch(url);
-            const blob = await res.blob();
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = `${currentSong?.name}.mp3`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            if (downloadedIds.includes(currentSong.id)) {
+                dispatch(showToast({ message: 'Already saved for offline' }));
+                return;
+            }
+
+            const added = await downloadManager.enqueueSong(currentSong, preferredQuality);
+            if (added) {
+                dispatch(showToast({ message: 'Added to download queue' }));
+            } else {
+                dispatch(showToast({
+                    message: downloadManager.getJob(currentSong.id)
+                        ? 'This song is already in the download queue'
+                        : 'Already saved for offline'
+                }));
+            }
         } catch (error) {
-            console.warn('Error downloading the song', error);
+            console.error('Failed to queue offline download', error);
+            dispatch(showToast({ message: 'Could not download this song', type: 'error' }));
         } finally {
-            setIsDownloading(false);
+            setIsMoreMenuOpen(false);
         }
     };
 
@@ -2139,24 +2146,13 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                                 <SleepTimer showLabel />
                                             </div>
 
-                                            {isDownloading ? (
-                                                <div className="px-4 py-3 flex items-center gap-3 text-sm text-gray-400">
-                                                    <AiOutlineLoading3Quarters className="animate-spin text-primary" />
-                                                    Downloading...
-                                                </div>
-                                            ) : (
-                                                <button
-                                                    onClick={async () => {
-                                                        // For simple browser download, we can use the resolved URL
-                                                        const songUrl = await getSongUrl(currentSong);
-                                                        handleDownloadSong(songUrl || '');
-                                                        setIsMoreMenuOpen(false);
-                                                    }}
-                                                    className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                                                >
-                                                    <LuHardDriveDownload size={20} /> Download Song
-                                                </button>
-                                            )}
+                                            <button
+                                                onClick={handleSaveForOffline}
+                                                className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                                            >
+                                                <LuHardDriveDownload size={20} />
+                                                {downloadedIds.includes(currentSong?.id || '') ? 'Saved for Offline' : 'Save for Offline'}
+                                            </button>
 
                                             <div className="border-t border-gray-100 dark:border-gray-700 my-1 pt-1">
                                                 <p className="px-4 py-1 text-[10px] font-bold text-gray-400 uppercase">Playback Speed</p>
