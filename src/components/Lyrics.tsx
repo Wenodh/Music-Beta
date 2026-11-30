@@ -39,7 +39,8 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
             const controller = new AbortController();
             let cancelled = false;
             const cacheKey = `vibeon_lyrics_${songId}`;
-            const cached = localStorage.getItem(cacheKey);
+            let cached: string | null = null;
+            try { cached = localStorage.getItem(cacheKey); } catch { /* Lyrics can still load when storage is unavailable. */ }
             if (cached) {
                 try {
                     const parsedData = JSON.parse(cached);
