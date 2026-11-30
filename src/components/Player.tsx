@@ -883,6 +883,23 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         };
     }, [currentSong?.id]);
 
+    // A user pause must cancel an in-progress fade. Otherwise the interval can
+    // finish after pause and dispatch playMusic(forcePlay), unexpectedly resuming audio.
+    useEffect(() => {
+        if (isPlaying || !isCrossfading) return;
+
+        crossfadeRequestIdRef.current += 1;
+        if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
+        fadeIntervalRef.current = null;
+        crossfadeIncomingAudioRef.current?.pause();
+        crossfadeIncomingAudioRef.current = null;
+        if (crossfadeOutgoingAudioRef.current) {
+            crossfadeOutgoingAudioRef.current.volume = crossfadeBaseVolumeRef.current;
+        }
+        crossfadeOutgoingAudioRef.current = null;
+        setIsCrossfading(false);
+    }, [isPlaying, isCrossfading]);
+
     // Handle Playback State
     useEffect(() => {
         const activeAudio = getActiveAudio();
