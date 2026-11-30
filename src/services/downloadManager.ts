@@ -69,11 +69,22 @@ export class DownloadManagerService {
                 if (downloadedIds.has(id)) {
                     job.status = 'completed';
                     job.progress = 100;
+                    job.error = undefined;
+                } else if (job.status === 'completed') {
+                    // A persisted completed job is valid only while its IndexedDB copy exists.
+                    // Mark missing copies as failed so the user can retry instead of getting stuck.
+                    job.status = 'failed';
+                    job.progress = 0;
+                    job.loadedBytes = 0;
+                    job.totalBytes = 0;
+                    job.error = 'Offline copy is missing. Retry the download.';
                 } else if (job.status === 'downloading') {
-                    // Reset downloading jobs on restart
+                    // Reset interrupted downloads on restart.
                     job.status = 'waiting';
                     job.progress = 0;
                     job.loadedBytes = 0;
+                    job.totalBytes = 0;
+                    job.error = undefined;
                 }
             }
 
