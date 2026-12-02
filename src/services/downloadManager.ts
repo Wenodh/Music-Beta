@@ -575,26 +575,54 @@ export class DownloadManagerService {
         while (attempt <= maxRetries) {
             if (signal.aborted) throw new Error('Aborted');
 
+            const attemptController = new AbortController();
+            const abortFromQueue = () => attemptController.abort();
+            if (signal.aborted) {
+                throw new Error('Aborted');
+            }
+            signal.addEventListener('abort', abortFromQueue, { once: true });
+            if (signal.aborted) {
+                abortFromQueue();
+                signal.removeEventListener('abort', abortFromQueue);
+                throw new Error('Aborted');
+            }
+
+            let timedOut = false;
+            const timeoutId = setTimeout(() => {
+                timedOut = true;
+                attemptController.abort();
+            }, 120_000);
+
+            let retryDelayMs = 0;
             try {
-                await this.downloadSongBlobs(job, signal);
+                await this.downloadSongBlobs(job, attemptController.signal);
                 return; // Success
             } catch (err: any) {
                 if (signal.aborted) throw new Error('Aborted');
-                lastError = err;
+                const downloadError = timedOut
+                    ? new Error('Download timed out after 120 seconds')
+                    : err;
+                lastError = downloadError;
                 attempt++;
                 job.retryCount = attempt;
 
                 // Permanent errors (e.g. QuotaExceededError, 404 / 403 or invalid stream URL) should fail immediately
-                if (err?.message?.includes('Storage quota exceeded') || err?.name === 'QuotaExceededError' || err?.message?.includes('404') || err?.message?.includes('403') || err?.message?.includes('No valid audio URL')) {
-                    throw err;
+                if (downloadError?.message?.includes('Storage quota exceeded') || downloadError?.name === 'QuotaExceededError' || downloadError?.message?.includes('404') || downloadError?.message?.includes('403') || downloadError?.message?.includes('No valid audio URL')) {
+                    throw downloadError;
                 }
 
                 if (attempt <= maxRetries) {
-                    const backoffMs = Math.pow(2, attempt) * 500 + Math.random() * 200;
+                    retryDelayMs = Math.pow(2, attempt) * 500 + Math.random() * 200;
                     job.error = `Retrying (${attempt}/${maxRetries})...`;
                     this.notifyListeners();
-                    await new Promise(res => setTimeout(res, backoffMs));
                 }
+            } finally {
+                clearTimeout(timeoutId);
+                signal.removeEventListener('abort', abortFromQueue);
+            }
+
+            if (retryDelayMs > 0) {
+                await new Promise(res => setTimeout(res, retryDelayMs));
             }
         }
 

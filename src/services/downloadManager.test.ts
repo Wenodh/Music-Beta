@@ -150,6 +150,28 @@ describe('DownloadManagerService', () => {
         });
     });
 
+    describe('Download timeouts', () => {
+        it('fails a stalled download after bounded timeout retries', async () => {
+            vi.useFakeTimers();
+            global.fetch = vi.fn((_input, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+                const signal = init?.signal;
+                const abort = () => reject(new DOMException('Aborted', 'AbortError'));
+                if (signal?.aborted) {
+                    abort();
+                } else {
+                    signal?.addEventListener('abort', abort, { once: true });
+                }
+            }));
+
+            await manager.enqueueSong(sampleSong1);
+            await vi.advanceTimersByTimeAsync(500_000);
+
+            expect(manager.getJob('song-1')?.status).toBe('failed');
+            expect(manager.getJob('song-1')?.error).toContain('120 seconds');
+            vi.useRealTimers();
+        });
+    });
+
     describe('Cancellation & Queue Controls', () => {
         it('cancels individual job correctly', async () => {
             global.fetch = vi.fn().mockImplementation(() => new Promise(() => {}));
