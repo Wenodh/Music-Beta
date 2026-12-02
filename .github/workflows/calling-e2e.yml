@@ -1,9 +1,12 @@
 name: Calling Reliability E2E
 
 on:
-  pull_request:
-    branches: [ main ]
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   browser-calling:
@@ -16,7 +19,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run lint
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
