@@ -649,7 +649,7 @@ export class DownloadManagerService {
         job.totalBytes = totalBytes;
 
         const reader = audioResponse.body?.getReader();
-        const chunks: Uint8Array[] = [];
+        const chunks: BlobPart[] = [];
         let loadedBytes = 0;
 
         if (reader) {
@@ -658,7 +658,7 @@ export class DownloadManagerService {
                 const { done, value } = await reader.read();
                 if (done) break;
                 if (value) {
-                    chunks.push(value);
+                    chunks.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer);
                     loadedBytes += value.length;
                     job.loadedBytes = loadedBytes;
                     if (totalBytes > 0) {
@@ -672,7 +672,7 @@ export class DownloadManagerService {
             }
         } else {
             const blob = await audioResponse.blob();
-            chunks.push(new Uint8Array(await blob.arrayBuffer()));
+            chunks.push(new Uint8Array(await blob.arrayBuffer()).buffer as ArrayBuffer);
             loadedBytes = blob.size;
             job.loadedBytes = loadedBytes;
             job.totalBytes = loadedBytes;
