@@ -24,6 +24,7 @@ Welcome! This index points to the maintained documentation and explains which do
 | [Android Media Matrix](ANDROID_MEDIA_TEST_MATRIX.md) | Current physical-device scenarios and known native parity boundaries |
 | [Deep Architectural Audit](audits/deep_architectural_audit.md) | Dated audit findings; verify each finding against current code |
 | [Performance Audit](audits/performance_responsiveness_audit.md) | Dated performance review and recommendations |
+| [Historical product roadmap](VIBE_ON_PRODUCT_ROADMAP.md) | Prior product/architecture assessment; superseded for current execution status |
 
 ## 🎼 Feature specifications
 
