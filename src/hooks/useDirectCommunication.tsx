@@ -640,7 +640,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
         };
 
         const attemptIceRestart = async () => {
-            if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc ||
+            if (pc.connectionState === 'closed' || peerConnectionRef.current !== pc ||
                 iceRestartAttemptsRef.current >= MAX_ICE_RESTART_ATTEMPTS) return;
 
             // ICE restart is another offer. Serialize it with Perfect Negotiation so a network
@@ -654,7 +654,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
             dispatch(updateCallStatus({ status: 'reconnecting', callId: currentCallId }));
             try {
                 const freshConfig = await iceServerService.getIceServers();
-                if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+                if (pc.connectionState === 'closed' || peerConnectionRef.current !== pc) return;
                 // Re-check after the async TURN refresh: an ordinary negotiation may have
                 // started while credentials were loading.
                 if (makingOfferRef.current || pc.signalingState !== 'stable' || isSettingRemoteAnswerPendingRef.current) {
@@ -668,7 +668,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 });
                 makingOfferRef.current = true;
                 const offer = await pc.createOffer({ iceRestart: true });
-                if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+                if (pc.connectionState === 'closed' || peerConnectionRef.current !== pc) return;
                 if (pc.signalingState !== 'stable' || isSettingRemoteAnswerPendingRef.current) {
                     scheduleIceRestart();
                     return;
@@ -765,11 +765,11 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
 
         if (qualityIntervalRef.current) clearInterval(qualityIntervalRef.current);
         qualityIntervalRef.current = setInterval(async () => {
-            if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+            if (pc.connectionState === 'closed' || peerConnectionRef.current !== pc) return;
             try {
                 const stats = await pc.getStats();
                 // A getStats promise can settle after the call was ended or replaced.
-                if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+                if (pc.connectionState === 'closed' || peerConnectionRef.current !== pc) return;
                 let rttMs: number | null = null;
                 let jitterMs: number | null = null;
                 let packetsLost = 0;
