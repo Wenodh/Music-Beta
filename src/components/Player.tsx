@@ -95,6 +95,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     } = useAppSelector((state) => state.musicPlayer);
 
     const effectiveVolume = isMuted ? 0 : (typeof reduxVolume === 'number' && !isNaN(reduxVolume) ? reduxVolume : 0.7);
+    // Playback position updates frequently; keep the latest value without making the source-loading effect rerun.
+    const savedCurrentTimeRef = useRef(savedCurrentTime);
+    savedCurrentTimeRef.current = savedCurrentTime;
 
     const { isLyricsOpen, isPlayerExpanded, isSessionModalOpen, theme: uiTheme } = useAppSelector((state) => state.ui);
     const { favorites } = useAppSelector((state) => state.library);
@@ -999,7 +1002,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     const pendingRecovery = pendingStreamRecoveryRef.current;
                     const resumeAt = pendingRecovery?.songId === targetSongId
                         ? pendingRecovery.position
-                        : (!isInitialPositionRestoredRef.current ? savedCurrentTime : 0);
+                        : (!isInitialPositionRestoredRef.current ? savedCurrentTimeRef.current : 0);
                     if (resumeAt > 0) {
                         await nativePlaybackService.seekTo(resumeAt);
                         isInitialPositionRestoredRef.current = true;
@@ -1110,7 +1113,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             console.warn('[Player] Could not resolve the current audio source:', error);
             dispatchPauseWithTrace('Player pauseMusic dispatch site');
         });
-    }, [currentSong?.id, currentSong?.music, currentSong?.downloadUrl, preferredQuality, activeBuffer, getSongUrl, prepareAudioForSource, revokeAudioBlob, savedCurrentTime, dispatch]);
+    }, [currentSong?.id, currentSong?.music, currentSong?.downloadUrl, preferredQuality, activeBuffer, getSongUrl, prepareAudioForSource, revokeAudioBlob, dispatch]);
 
     // Recover an expired or failed online stream using fresh provider song details.
     useEffect(() => {
