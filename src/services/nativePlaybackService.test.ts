@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getPlatform, isPluginAvailable } = vi.hoisted(() => ({
+const { getPlatform, isPluginAvailable, addListener } = vi.hoisted(() => ({
     getPlatform: vi.fn(),
     isPluginAvailable: vi.fn(),
+    addListener: vi.fn(),
 }));
 
 vi.mock('@capacitor/core', () => ({
     Capacitor: { getPlatform, isPluginAvailable },
-    registerPlugin: () => ({}),
+    registerPlugin: () => ({ addListener }),
 }));
 
 import { nativePlaybackService } from './nativePlaybackService';
@@ -17,6 +18,7 @@ describe('nativePlaybackService availability', () => {
         vi.clearAllMocks();
         getPlatform.mockReturnValue('web');
         isPluginAvailable.mockReturnValue(false);
+        addListener.mockReset();
     });
 
     it('enables Media3 only on Android when the native plugin is registered', () => {
@@ -35,5 +37,32 @@ describe('nativePlaybackService availability', () => {
         getPlatform.mockReturnValue('android');
         isPluginAvailable.mockReturnValue(false);
         expect(nativePlaybackService.isAvailable).toBe(false);
+    });
+});
+
+
+describe('nativePlaybackService notification controls', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        getPlatform.mockReturnValue('android');
+        isPluginAvailable.mockReturnValue(true);
+    });
+
+    it('subscribes to Android notification next-track requests', async () => {
+        const handle = { remove: vi.fn() };
+        addListener.mockResolvedValue(handle);
+
+        const listener = vi.fn();
+        const result = await nativePlaybackService.addNextTrackListener(listener);
+
+        expect(addListener).toHaveBeenCalledWith('nextTrackRequested', listener);
+        expect(result).toBe(handle);
+    });
+
+    it('does not register notification listeners outside Android', async () => {
+        getPlatform.mockReturnValue('web');
+        const result = await nativePlaybackService.addNextTrackListener(vi.fn());
+        expect(result).toBeNull();
+        expect(addListener).not.toHaveBeenCalled();
     });
 });
