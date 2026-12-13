@@ -161,6 +161,8 @@ describe('DownloadManagerService', () => {
             await manager.enqueueSong(sampleSong2);
             await vi.waitFor(() => expect(manager.getJob('song-2')?.status).toBe('failed'));
             expect(manager.getJob('song-2')?.error).toContain('Not enough device storage');
+            // The permanent preflight failure must not retry or fetch artwork.
+            expect(global.fetch).toHaveBeenCalledTimes(1);
 
         });
 
