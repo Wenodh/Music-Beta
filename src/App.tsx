@@ -28,7 +28,8 @@ import { setDownloadedIds, addDownloadedId } from './features/library/librarySli
 import { downloadManager } from './services/downloadManager';
 import { syncLibrary } from './features/library/libraryActions';
 import { supabase } from './lib/supabase';
-import { setUser } from './features/auth/authSlice';
+import { setError, setUser } from './features/auth/authSlice';
+import { parseNativeOAuthCallback } from './features/auth/nativeOAuthCallback';
 import { joinSession } from './features/session/sessionSlice';
 import { hexToRgb } from './utils/colorUtils';
 import { Browser } from '@capacitor/browser';
@@ -545,60 +546,93 @@ export const AppContent = () => {
         };
     }, [isPlayerExpanded, isSettingsOpen, isQueueOpen, isEqualizerOpen, isLyricsOpen, playlistModal.isOpen, isSessionModalOpen]);
 
-    // Capacitor Native Android deep link listener for Google OAuth callbacks
+    // Capacitor Native Android deep links for Google OAuth callbacks.
+    // Supabase may return either a PKCE code in the query string or tokens in the fragment.
     useEffect(() => {
         if (!Capacitor.isNativePlatform()) {
             return;
         }
 
         let isMounted = true;
-        let urlListenerHandle: any = null;
+        let urlListenerHandle: { remove: () => Promise<void> } | null = null;
+        const processedUrls = new Set<string>();
 
-        const registerUrlListener = async () => {
-            const handle = await CapApp.addListener('appUrlOpen', async (data) => {
-                if (!isMounted) return;
+        const processOAuthCallback = async (callbackUrl: string) => {
+            if (!isMounted || processedUrls.has(callbackUrl)) return;
 
-                Logger.info('Deep link received by application', { url: data.url });
+            const callback = parseNativeOAuthCallback(callbackUrl);
+            if (!callback) return;
 
-                try {
-                    const parsedUrl = new URL(data.url);
-                    const code = parsedUrl.searchParams.get('code');
+            processedUrls.add(callbackUrl);
 
-                    if (code) {
-                        Logger.info('Auth authorization code detected, executing token exchange.');
-                        const { error } = await supabase.auth.exchangeCodeForSession(code);
-                        if (error) {
-                            Logger.error('OAuth code exchange failed', { error: error.message });
-                        } else {
-                            Logger.info('OAuth code exchange succeeded, session active!');
-                        }
-
-                        // Close the browser sheet overlay to bring user back into the app gracefully
-                        await Browser.close().catch(err => {
-                            Logger.warn('Error closing native browser sheet', { error: err instanceof Error ? err.message : String(err) });
-                        });
-                    }
-                } catch (err) {
-                    Logger.error('Error processing deep link payload', { error: err instanceof Error ? err.message : String(err) });
+            try {
+                if (callback.type === 'error') {
+                    throw new Error(callback.message);
                 }
-            });
 
-            if (!isMounted) {
-                handle.remove();
-            } else {
-                urlListenerHandle = handle;
+                if (callback.type === 'code') {
+                    Logger.info('OAuth authorization code received; exchanging it for a session.');
+                    const { error } = await supabase.auth.exchangeCodeForSession(callback.code);
+                    if (error) throw error;
+                } else {
+                    Logger.info('OAuth tokens received; establishing Supabase session.');
+                    const { error } = await supabase.auth.setSession({
+                        access_token: callback.accessToken,
+                        refresh_token: callback.refreshToken,
+                    });
+                    if (error) throw error;
+                }
+
+                Logger.info('Native OAuth callback processed successfully.');
+                // onAuthStateChange updates Redux when Supabase emits SIGNED_IN.
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                Logger.error('Native OAuth callback processing failed', { error: message });
+                dispatch(setError(message));
+            } finally {
+                await Browser.close().catch(err => {
+                    Logger.warn('Unable to close native OAuth browser', {
+                        error: err instanceof Error ? err.message : String(err),
+                    });
+                });
             }
         };
 
-        registerUrlListener();
+        const registerUrlListener = async () => {
+            try {
+                const handle = await CapApp.addListener('appUrlOpen', ({ url }) => {
+                    // Never log the callback URL: it can contain bearer tokens.
+                    Logger.info('Native OAuth deep link received.');
+                    void processOAuthCallback(url);
+                });
+
+                if (!isMounted) {
+                    await handle.remove();
+                } else {
+                    urlListenerHandle = handle;
+                }
+
+                // Also handle OAuth redirects that launch a cold/stopped Android process.
+                const launch = await CapApp.getLaunchUrl();
+                if (launch?.url) {
+                    void processOAuthCallback(launch.url);
+                }
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                Logger.error('Unable to register native OAuth deep-link listener', { error: message });
+                dispatch(setError(message));
+            }
+        };
+
+        void registerUrlListener();
 
         return () => {
             isMounted = false;
             if (urlListenerHandle) {
-                urlListenerHandle.remove();
+                void urlListenerHandle.remove();
             }
         };
-    }, []);
+    }, [dispatch]);
 
     useEffect(() => {
         // Handle direct room links
