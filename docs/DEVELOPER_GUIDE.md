@@ -86,8 +86,10 @@ To assist developers, we separate features currently implemented in the codebase
 2. **Setup Environment Variables**:
    Create a `.env` file in the root repository folder:
    ```env
-   VITE_SUPABASE_URL=your_supabase_url
-   VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+   ```
+   Use the same real Supabase project URL and public anon/publishable key for web and Android builds. These are public client configuration values, not service-role credentials. Never put a service-role key in a Vite variable.
    ```
 3. **Run Dev Server**:
    ```bash
@@ -148,7 +150,7 @@ To enable Google OAuth redirection on Android, you must configure SHA-1 fingerpr
 2. Go to **Authentication > Providers > Google** and ensure Google Auth is active.
 3. Under **Authentication > Settings > Redirect URLs**, register the Android redirect deep link scheme:
    ```text
-   com.wenodh.vibeon://login
+   com.wenodh.vibeon://auth/callback
    ```
 
 #### 4. Native App Deep Link Handling
