@@ -90,7 +90,8 @@ To assist developers, we separate features currently implemented in the codebase
    VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
    ```
    Use the same real Supabase project URL and public anon/publishable key for web and Android builds. These are public client configuration values, not service-role credentials. Never put a service-role key in a Vite variable.
-   ```
+
+   For Vercel, add both variables to the environments used for deployment. For a local Android APK, make sure the variables are present in the local build environment before running `npm run build` and `npx cap sync android`. Vite embeds them into `dist`; rebuilding and syncing is required after changing them.
 3. **Run Dev Server**:
    ```bash
    npm run dev
