@@ -43,7 +43,7 @@ Vibe On is a high-performance, hybrid single-page application built on a modern 
        ┌────────────────────────────────────────────────────────┐
        │                       UI Layer                         │
        │  Modern Glassmorphism / Cyber Themes / Plus Jakarta    │
-       │     React 18 / Tailwind CSS / Framer Motion Pages      │
+       │     React 19 / TypeScript / Tailwind CSS / Framer Motion Pages      │
        └───────────────┬────────────────────────┬───────────────┘
                        │                        │
                        ▼                        ▼
@@ -119,10 +119,14 @@ To assist developers, we separate features currently implemented in the codebase
 - Run `npm run test:e2e` for desktop Chromium and mobile Chromium-emulation WebRTC negotiation, stats, and ICE-restart coverage.
 - Run the Android build workflow to compile the Capacitor foreground-call service and notification action bridge; validate lock-screen behavior on a physical Android device or emulator before release.
 
+### Android build reference
+- Follow the [Android Build Guide](../android/BUILD_INSTRUCTIONS.md) for the checked-in Gradle wrapper, JDK 21, SDK 36, debug APK and signed release bundle commands.
+- The Android app currently targets SDK 36 with min SDK 24. A successful build is not a substitute for the physical-device scenarios in the [Android Media Test Matrix](ANDROID_MEDIA_TEST_MATRIX.md).
+
 ### Setup Steps
 1. **Clone and Install Dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 2. **Setup Environment Variables**:
    Create a `.env` file in the root repository folder:
@@ -304,7 +308,7 @@ To maintain extreme stability and avoid regressions, always run the following pr
 
 ### Type Checking
 ```bash
-npx tsc --noEmit
+npm run typecheck
 ```
 
 ### Code Style Linting
@@ -445,5 +449,5 @@ Vibe On Phase 2 establishes a complete social music experience across profiles, 
 ## Phase 4 — Runtime observability and storage resilience
 - Diagnostic entries are recursively sanitized before persistence, including nested credential and personal-identifier fields, JWTs, bearer values, and sensitive URL query parameters.
 - Diagnostic history is bounded to 500 entries, seven days, and approximately 250 KB to reduce localStorage pressure. Errors remain available for support; verbose/playback traces remain user-controlled.
-- Downloads consult the browser storage estimate when a response provides a content length and fail early with an actionable message when remaining quota is insufficient. Browsers without estimates continue with IndexedDB quota enforcement.
+- Downloads consult the browser storage estimate when a response provides a content length and fail early with an actionable message when remaining quota is insufficient. This preflight failure is permanent for that attempt and is not retried; browsers without estimates continue with IndexedDB quota enforcement.
 - Push delivery remains unavailable until VAPID/FCM credentials, authenticated subscription storage, and provider delivery are configured; the API must not report false delivery success.
