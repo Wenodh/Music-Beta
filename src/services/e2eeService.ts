@@ -90,6 +90,11 @@ class E2EEService {
     private localKeyPair: CryptoKeyPair | null = null;
     private localPublicKeyJwk: JsonWebKey | null = null;
     private localFingerprint: string | null = null;
+    private identityInitialization: Promise<{
+        publicKeyJwk: JsonWebKey;
+        keyPair: CryptoKeyPair;
+        fingerprint: string;
+    }> | null = null;
     private derivedKeyCache = new Map<string, CryptoKey>();
 
     /**
@@ -104,9 +109,20 @@ class E2EEService {
             };
         }
 
+        if (this.identityInitialization) return this.identityInitialization;
+
+        this.identityInitialization = this.loadOrCreateLocalIdentity();
+        try {
+            return await this.identityInitialization;
+        } finally {
+            this.identityInitialization = null;
+        }
+    }
+
+    private async loadOrCreateLocalIdentity(): Promise<{ publicKeyJwk: JsonWebKey; keyPair: CryptoKeyPair; fingerprint: string }> {
         const cryptoObj = typeof window !== 'undefined' ? window.crypto : globalThis.crypto;
         const stored = await getCryptoKeyLocal('local_identity');
-        if (stored?.publicKeyJwk && stored.privateKeyJwk) {
+        if (stored?.publicKeyJwk && (stored.privateKey || stored.privateKeyJwk)) {
             try {
                 const publicKey = await cryptoObj.subtle.importKey(
                     'jwk',
@@ -115,24 +131,37 @@ class E2EEService {
                     true,
                     []
                 );
-                const privateKey = await cryptoObj.subtle.importKey(
-                    'jwk',
-                    stored.privateKeyJwk,
-                    ECDH_PARAMS,
-                    true,
-                    ['deriveKey', 'deriveBits']
-                );
+                // New records persist a non-extractable CryptoKey using IndexedDB
+                // structured cloning. Legacy JWK records are migrated on read.
+                let privateKey: CryptoKey;
+                if (stored.privateKey && !stored.privateKey.extractable) {
+                    privateKey = stored.privateKey;
+                } else if (stored.privateKeyJwk || stored.privateKey?.extractable) {
+                    const legacyPrivateJwk = stored.privateKeyJwk
+                        || await cryptoObj.subtle.exportKey('jwk', stored.privateKey!);
+                    privateKey = await cryptoObj.subtle.importKey(
+                        'jwk',
+                        legacyPrivateJwk,
+                        ECDH_PARAMS,
+                        false,
+                        ['deriveKey', 'deriveBits']
+                    );
+                } else {
+                    throw new Error('Stored identity key is extractable and has no migratable legacy key');
+                }
                 this.localKeyPair = { publicKey, privateKey };
                 this.localPublicKeyJwk = stored.publicKeyJwk;
                 this.localFingerprint = stored.fingerprint || (await computePublicKeyFingerprint(stored.publicKeyJwk));
 
-                // Backfill fingerprint if missing from legacy storage
-                if (!stored.fingerprint) {
-                    await saveCryptoKeyLocal({
+                if (stored.privateKey !== privateKey || stored.privateKeyJwk || !stored.fingerprint) {
+                    const migrated: StoredCryptoKey = {
                         ...stored,
+                        privateKey,
+                        privateKeyJwk: undefined,
                         fingerprint: this.localFingerprint,
                         updatedAt: Date.now(),
-                    });
+                    };
+                    await saveCryptoKeyLocal(migrated);
                 }
 
                 return {
@@ -146,21 +175,29 @@ class E2EEService {
         }
 
         // Generate new ECDH P-256 Keypair
-        const keyPair = await cryptoObj.subtle.generateKey(
+        const generatedPair = await cryptoObj.subtle.generateKey(
             ECDH_PARAMS,
             true,
             ['deriveKey', 'deriveBits']
         );
 
-        const publicKeyJwk = await cryptoObj.subtle.exportKey('jwk', keyPair.publicKey);
-        const privateKeyJwk = await cryptoObj.subtle.exportKey('jwk', keyPair.privateKey);
+        const publicKeyJwk = await cryptoObj.subtle.exportKey('jwk', generatedPair.publicKey);
+        const legacyPrivateJwk = await cryptoObj.subtle.exportKey('jwk', generatedPair.privateKey);
+        const privateKey = await cryptoObj.subtle.importKey(
+            'jwk',
+            legacyPrivateJwk,
+            ECDH_PARAMS,
+            false,
+            ['deriveKey', 'deriveBits']
+        );
+        const keyPair: CryptoKeyPair = { publicKey: generatedPair.publicKey, privateKey };
         const fingerprint = await computePublicKeyFingerprint(publicKeyJwk);
 
         const record: StoredCryptoKey = {
             id: 'local_identity',
             keyType: 'identity_keypair',
             publicKeyJwk,
-            privateKeyJwk,
+            privateKey,
             fingerprint,
             verificationStatus: 'verified',
             createdAt: Date.now(),
@@ -214,8 +251,7 @@ class E2EEService {
      */
     async recordPeerPublicKey(
         peerId: string,
-        publicKeyJwk: JsonWebKey,
-        allowOverwrite = false
+        publicKeyJwk: JsonWebKey
     ): Promise<PeerKeyComparisonResult> {
         // Accept only public P-256 EC keys. Reject malformed JWKs and any
         // private-key material before they can poison the pinned-key store.
@@ -262,23 +298,15 @@ class E2EEService {
             return { status: 'unchanged', fingerprint: newFingerprint };
         }
 
-        // Key has changed!
-        if (allowOverwrite) {
-            const previousFingerprints = existing.previousFingerprints || [];
-            if (!previousFingerprints.includes(oldFingerprint)) {
-                previousFingerprints.push(oldFingerprint);
-            }
-            const updatedRecord: StoredCryptoKey = {
-                ...existing,
-                publicKeyJwk,
-                fingerprint: newFingerprint,
-                verificationStatus: 'key_changed',
-                previousFingerprints,
-                updatedAt: Date.now(),
-            };
-            await saveCryptoKeyLocal(updatedRecord);
-            this.derivedKeyCache.delete(peerId);
-        }
+        // Keep the pinned key intact and store the candidate separately until
+        // the user verifies its fingerprint through an independent channel.
+        await saveCryptoKeyLocal({
+            ...existing,
+            pendingPublicKeyJwk: publicKeyJwk,
+            pendingFingerprint: newFingerprint,
+            verificationStatus: 'key_changed',
+            updatedAt: Date.now(),
+        });
 
         return {
             status: 'changed',
@@ -288,10 +316,55 @@ class E2EEService {
     }
 
     /**
+     * Confirms a peer key only when the user supplies the exact fingerprint
+     * they independently compared with the peer (for example, in person).
+     */
+    async confirmPeerKey(peerId: string, expectedFingerprint: string): Promise<void> {
+        const record = await this.getStoredPeerKeyRecord(peerId);
+        if (!record) throw new Error('No peer identity key is available to verify');
+
+        const normalized = expectedFingerprint.replace(/[^a-fA-F0-9]/g, '').toLowerCase();
+        if (!/^[a-f0-9]{64}$/.test(normalized)) {
+            throw new Error('Enter the complete 64-character SHA-256 fingerprint');
+        }
+
+        if (record.verificationStatus === 'key_changed') {
+            if (!record.pendingPublicKeyJwk || record.pendingFingerprint !== normalized) {
+                throw new Error('Fingerprint does not match the pending identity key');
+            }
+            const previousFingerprints = [...(record.previousFingerprints || [])];
+            if (record.fingerprint && !previousFingerprints.includes(record.fingerprint)) {
+                previousFingerprints.push(record.fingerprint);
+            }
+            await saveCryptoKeyLocal({
+                ...record,
+                publicKeyJwk: record.pendingPublicKeyJwk,
+                fingerprint: record.pendingFingerprint,
+                pendingPublicKeyJwk: undefined,
+                pendingFingerprint: undefined,
+                previousFingerprints,
+                verificationStatus: 'verified',
+                updatedAt: Date.now(),
+            });
+        } else {
+            if (record.fingerprint !== normalized) {
+                throw new Error('Fingerprint does not match this peer identity key');
+            }
+            await saveCryptoKeyLocal({
+                ...record,
+                verificationStatus: 'verified',
+                updatedAt: Date.now(),
+            });
+        }
+
+        this.derivedKeyCache.delete(peerId);
+    }
+
+    /**
      * Backward-compatible alias for recordPeerPublicKey (without blind overwrite).
      */
     async savePeerPublicKey(peerId: string, publicKeyJwk: JsonWebKey): Promise<void> {
-        await this.recordPeerPublicKey(peerId, publicKeyJwk, false);
+        await this.recordPeerPublicKey(peerId, publicKeyJwk);
     }
 
     /**
@@ -348,6 +421,11 @@ class E2EEService {
             throw new Error(`Cannot encrypt message for ${peerId}: Peer public key not available`);
         }
 
+        const peerRecord = await this.getStoredPeerKeyRecord(peerId);
+        if (peerRecord?.verificationStatus !== 'verified') {
+            throw new Error('Verify this contact identity fingerprint before sending encrypted messages');
+        }
+
         const sharedAesKey = await this.deriveSharedAesKey(peerId, peerKey);
 
         // Standard 12-byte initialization vector for AES-GCM
@@ -384,7 +462,12 @@ class E2EEService {
 
         // If the message contains sender's public key, validate without blind overwrite
         if (payload.senderPublicKey) {
-            await this.recordPeerPublicKey(senderId, payload.senderPublicKey, false);
+            await this.recordPeerPublicKey(senderId, payload.senderPublicKey);
+        }
+
+        const peerRecord = await this.getStoredPeerKeyRecord(senderId);
+        if (peerRecord?.verificationStatus !== 'verified') {
+            throw new Error('Sender identity is not verified; refusing to decrypt this message');
         }
 
         const peerKey = await this.getPeerPublicKey(senderId);

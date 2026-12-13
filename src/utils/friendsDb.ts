@@ -60,7 +60,13 @@ export interface StoredCryptoKey {
     fingerprint?: string; // SHA-256 hex fingerprint of canonical JWK
     verificationStatus?: 'unverified' | 'verified' | 'key_changed';
     previousFingerprints?: string[]; // Audit history of rotated keys
-    privateKeyJwk?: JsonWebKey; // Only stored for local identity
+    /** Non-extractable Web Crypto private key, structured-cloned by IndexedDB. */
+    privateKey?: CryptoKey;
+    /** Legacy exportable private key; read only for one-time migration. */
+    privateKeyJwk?: JsonWebKey;
+    /** Candidate key is kept separate until the user verifies its fingerprint. */
+    pendingPublicKeyJwk?: JsonWebKey;
+    pendingFingerprint?: string;
     createdAt: number;
     updatedAt: number;
 }

@@ -880,14 +880,22 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 }
 
                 try {
-                    const result = await e2eeService.recordPeerPublicKey(exchange.senderId, exchange.publicKeyJwk, false);
+                    const result = await e2eeService.recordPeerPublicKey(exchange.senderId, exchange.publicKeyJwk);
+                    window.dispatchEvent(new Event('vibeon:peer-key-updated'));
                     if (result.status === 'changed') {
                         console.warn('[DirectComms] Refusing key exchange because peer identity key changed:', exchange.senderId);
                         dispatch(showToast({
-                            message: `Security notice: ${exchange.senderName || 'Contact'} identity key changed. Verify the contact before messaging.`,
+                            message: `Security notice: ${exchange.senderName || 'Contact'} identity key changed. Compare the new fingerprint in this chat before messaging.`,
                             type: 'error',
                         }));
                         return;
+                    }
+
+                    if (result.status === 'new') {
+                        dispatch(showToast({
+                            message: `Verify ${exchange.senderName || 'this contact'}'s encryption fingerprint in this chat before sending or reading encrypted messages.`,
+                            type: 'info',
+                        }));
                     }
 
                     if (exchange.type === 'request') {
@@ -976,7 +984,8 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 let keyChangedAlert = false;
 
                 if (senderPubJwk) {
-                    const keyComparison = await e2eeService.recordPeerPublicKey(incomingPayload.senderId, senderPubJwk, false);
+                    const keyComparison = await e2eeService.recordPeerPublicKey(incomingPayload.senderId, senderPubJwk);
+                    window.dispatchEvent(new Event('vibeon:peer-key-updated'));
                     if (keyComparison.status === 'changed') {
                         keyChangedAlert = true;
                         console.warn(
@@ -990,14 +999,29 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                     }
                 }
 
-                // Decrypt message if encrypted payload is provided
-                let decryptedText = incomingPayload.text || '';
-                if (incomingPayload.encrypted) {
+                // Direct messages must be encrypted. Never downgrade to a plaintext
+                // body when verification or decryption fails.
+                let decryptedText: string;
+                if (!incomingPayload.encrypted) {
+                    console.warn('[DirectComms] Blocked a plaintext direct message:', incomingPayload.senderId);
+                    decryptedText = '🔒 [Unencrypted message blocked by security policy]';
+                } else {
                     try {
                         decryptedText = await e2eeService.decryptMessage(incomingPayload.senderId, incomingPayload.encrypted);
                     } catch (decErr) {
-                        console.warn('[DirectComms] Decryption failed, falling back to raw text if present:', decErr);
-                        decryptedText = incomingPayload.text || '🔒 [Encrypted message - could not decrypt]';
+                        const reason = decErr instanceof Error ? decErr.message : String(decErr);
+                        if (reason.includes('not verified')) {
+                            // Do not ACK or persist this message yet. The sender's
+                            // durable outbox will retry after the recipient verifies
+                            // the fingerprint, allowing the ciphertext to be decrypted.
+                            dispatch(showToast({
+                                message: `Encrypted message from ${incomingPayload.senderName || 'contact'} is waiting for identity verification.`,
+                                type: 'info',
+                            }));
+                            return;
+                        }
+                        console.warn('[DirectComms] Encrypted message could not be authenticated or decrypted:', decErr);
+                        decryptedText = '🔒 [Encrypted message could not be decrypted]';
                     }
                 }
 
