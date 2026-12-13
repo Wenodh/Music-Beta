@@ -100,7 +100,7 @@ class ArcadeAudioEngine {
     public playCardFlip() { this.playCollect(); }
     public playGameOver() { this.playCollision(); }
     public playCoin() { this.playCollect(); }
-    public playNote() { this.playMilestone(); }
+    public playNote(_frequency?: number, _duration?: number) { this.playMilestone(); }
     public playBonus() { this.playMilestone(); }
     public playLaser() { this.playJump(); }
 
