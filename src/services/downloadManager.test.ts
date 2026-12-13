@@ -153,6 +153,7 @@ describe('DownloadManagerService', () => {
     describe('Storage-aware downloads', () => {
         it('rejects a download before buffering when remaining quota is insufficient', async () => {
             const { getDownloadStorageInfo } = await import('../utils/db');
+            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn() }, configurable: true });
             vi.mocked(getDownloadStorageInfo).mockResolvedValue({
                 count: 0, totalSize: 0, quota: 100, usage: 90,
             });
@@ -169,6 +170,7 @@ describe('DownloadManagerService', () => {
 
         it('continues when browser storage estimates are unavailable', async () => {
             const { getDownloadStorageInfo } = await import('../utils/db');
+            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn() }, configurable: true });
             vi.mocked(getDownloadStorageInfo).mockResolvedValue({ count: 0, totalSize: 0 });
             global.fetch = vi.fn()
                 .mockResolvedValueOnce(new Response('audio-data', {
