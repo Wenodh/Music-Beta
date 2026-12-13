@@ -1,0 +1,152 @@
+# 🗺️ Vibe On — Engineering Roadmap
+
+> **Last reviewed:** 14 December 2026  
+> **Scope:** Current repository implementation and active reliability/security work  
+> **Live work:** [PR #148 — Security, Android Playback & Runtime Resilience](https://github.com/Wenodh/Music-Beta/pull/148)
+
+> [!IMPORTANT]
+> This roadmap separates code implementation from CI verification, deployment and physical-device validation. A feature is not marked complete merely because code or a test has been added.
+
+## 🚦 Status legend
+
+| Marker | Meaning |
+|---|---|
+| 🟢 Implemented | Code is present in the active branch |
+| 🧪 Automated validation | Relevant automated checks pass on the current head |
+| 📱 Device validation | Verified on representative physical devices |
+| ☁️ Deployment | Required migrations, secrets and services are deployed |
+| 🟡 In progress | Implementation or validation remains |
+| ⚪ Planned | Not implemented yet |
+
+## 🧭 Delivery map
+
+```mermaid
+flowchart TD
+  P1[Phase 1 · Security hardening] --> P2[Phase 2 · Engineering quality]
+  P2 --> P3[Phase 3 · Android playback reliability]
+  P3 --> P4[Phase 4 · Observability & storage]
+  P4 --> P5[Phase 5 · Production readiness]
+  classDef implemented fill:#dcfce7,stroke:#15803d,color:#14532d
+  classDef progress fill:#fef3c7,stroke:#b45309,color:#78350f
+  classDef planned fill:#e5e7eb,stroke:#64748b,color:#1f2937
+  class P1 implemented
+  class P2,P3,P4 progress
+  class P5 planned
+```
+
+## 🔐 Phase 1 — Security hardening
+
+<kbd>Code: implemented in PR #148</kbd> <kbd>Deployment/device validation: pending</kbd>
+
+- [x] Require active room membership for host/co-host moderation.
+- [x] Prevent departed moderators from retaining active privileges through direct row updates.
+- [x] Store local ECDH private keys as non-extractable CryptoKeys in IndexedDB.
+- [x] Require peer fingerprint verification; retain changed keys as pending candidates.
+- [x] Prevent encrypted-message plaintext downgrade.
+- [x] Authenticate/rate-limit TURN credential requests and issue short-lived credentials.
+- [x] Add rollback migrations and regression tests.
+- [ ] Apply reviewed Supabase migrations to the target project.
+- [ ] Deploy the updated `get-ice-servers` Edge Function.
+- [ ] Configure a TURN credential provider/secret; STUN-only fallback is not equivalent to TURN relay.
+- [ ] Verify first-contact and changed-key flows on two devices.
+- [ ] Verify authenticated and guest calls across separate networks.
+
+**Exit criteria:** migrations and Edge Function deployed; TURN relay confirmed; E2EE verification and calling behavior validated on physical devices.
+
+## 🧰 Phase 2 — Engineering quality
+
+<kbd>Implementation: present</kbd> <kbd>Current CI: blocked by a unit test failure</kbd>
+
+- [x] Add a production-source TypeScript type-check gate.
+- [x] Validate known music API response shapes before caching.
+- [x] Centralize error classification and safe diagnostic metadata.
+- [x] Bound lazy-chunk recovery to avoid reload loops.
+- [x] Enable Redux serializability checks with narrow Redux Persist action exclusions.
+- [ ] Resolve the current failing unit test and rerun the complete CI suite.
+- [ ] Continue strict-mode migration and bring test files into a dedicated TypeScript project.
+
+**Exit criteria:** lint, typecheck, unit tests, production build and required E2E workflows pass on the current PR head.
+
+## 📱 Phase 3 — Android playback reliability
+
+<kbd>Implementation: partial</kbd> <kbd>Physical-device validation: pending</kbd>
+
+- [x] Select native playback only when the Android Capacitor plugin is registered.
+- [x] Keep web/PWA playback on the HTML media backend.
+- [x] Improve native bridge retries and chunked Blob-to-base64 transfer.
+- [x] Defer PWA worker activation while playback or calls are active.
+- [ ] Verify lock-screen controls and background playback on physical Android devices.
+- [ ] Verify audio focus interruption/recovery and headset disconnect behavior.
+- [ ] Verify offline downloads, airplane-mode playback and track transitions.
+- [ ] Define and validate native queue ownership when the WebView is backgrounded or terminated.
+- [ ] Migrate and validate native gapless playback/crossfade if product parity is required.
+- [ ] Evaluate native equalizer, software volume boost and visualizer parity.
+
+**Known boundary:** Media3 playback is not yet feature-identical to the web dual-buffer/Web Audio engine. Do not claim native gapless/crossfade or equalizer parity until implemented and tested.
+
+## 📊 Phase 4 — Observability and storage resilience
+
+<kbd>Implementation: partial</kbd> <kbd>CI: blocked by quota-preflight test</kbd>
+
+- [x] Recursively sanitize diagnostic values before persistence.
+- [x] Redact credentials, tokens, sensitive query parameters, email and user identifiers.
+- [x] Sanitize legacy stored diagnostic entries during load.
+- [x] Bound diagnostic history by entry count, age and approximate storage size.
+- [x] Add download quota preflight when Content-Length and StorageManager estimates are available.
+- [ ] Fix the failing quota-preflight test without weakening the production behavior.
+- [ ] Verify download failure/retry behavior on Android and web.
+- [ ] Implement authenticated push-subscription persistence.
+- [ ] Implement real Web Push/FCM delivery, authorization and idempotency before enabling push success responses.
+
+**Known boundary:** browser quota estimates are advisory; IndexedDB writes remain authoritative. Push delivery is not implemented and must fail closed.
+
+## 🚀 Phase 5 — Production readiness
+
+<kbd>Planned</kbd>
+
+- [ ] Complete security deployment and operational runbooks.
+- [ ] Complete physical Android playback and calling test matrix.
+- [ ] Run network-loss, process-lifecycle and recovery scenarios.
+- [ ] Profile startup, memory, battery and long-session behavior.
+- [ ] Verify privacy/diagnostic redaction and data-retention behavior.
+- [ ] Prepare release notes, rollback instructions and support diagnostics.
+- [ ] Complete release acceptance on web and Android.
+
+## 🧪 Current CI baseline
+
+The last inspected CI run for commit `676e92a960d5c508fc61941ca7f6875498aef610` reported:
+
+| Workflow | Result | Detail |
+|---|---|---|
+| Build Android | 🟢 Passed | Build workflow completed successfully |
+| Quality Checks | 🔴 Failed | `downloadManager.test.ts`: quota-preflight test expected `failed`, observed `downloading` |
+| Calling Reliability E2E | 🔴 Failed | Same unit-test failure in the shared test run |
+
+The run reported **528 passing tests and 1 failing test**. This is a historical baseline for that commit, not a claim about subsequent documentation commits. Check the latest PR checks for current status.
+
+## 🔁 Release and deployment sequence
+
+```mermaid
+sequenceDiagram
+  participant Dev as Developer
+  participant CI as GitHub Actions
+  participant DB as Supabase
+  participant Android as Android devices
+  Dev->>CI: Push changes to active PR
+  CI->>CI: Lint, typecheck, unit tests, build, E2E
+  CI-->>Dev: Report checks
+  Dev->>DB: Apply reviewed migrations and deploy Edge Function
+  Dev->>Android: Install build and run device matrix
+  Android-->>Dev: Record evidence and defects
+  Dev->>CI: Fix defects and rerun checks
+  Note over Dev,Android: Merge only after review and acceptance
+```
+
+## 📌 Working rules
+
+1. Work only in the currently designated PR unless explicitly asked otherwise.
+2. Never merge on the user's behalf.
+3. Do not claim deployment or physical-device validation from a successful CI build.
+4. Keep migrations paired with rollback guidance where appropriate.
+5. Keep secrets out of source, logs, screenshots and documentation.
+6. Update this roadmap whenever implementation status changes.
