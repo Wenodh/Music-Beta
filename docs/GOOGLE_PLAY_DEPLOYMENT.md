@@ -1,5 +1,9 @@
 # Vibe On — Google Play Store Production Deployment Guide 🚀
 
+> [!IMPORTANT]
+> Store submission steps and Play Console requirements change over time. Verify every requirement in the current Play Console before release; this document is an operational checklist, not proof that a release has been submitted or approved. See [Engineering Roadmap](ROADMAP.md).
+
+
 This guide provides step-by-step instructions for building, signing, and submitting the **Vibe On** Android application (`com.wenodh.vibeon`) to the Google Play Store.
 
 ---
