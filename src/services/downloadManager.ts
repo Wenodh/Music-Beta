@@ -1,5 +1,5 @@
 import { Song } from '../types/music';
-import { saveSongOffline, getDownloadedSongIds, deleteOfflineSong, getDownloadStorageInfo } from '../utils/db';
+import { saveSongOffline, getDownloadedSongIds, deleteOfflineSong } from '../utils/db';
 import { extractImageUrl } from '../utils/imageUtils';
 
 export type DownloadJobStatus =
@@ -653,7 +653,7 @@ export class DownloadManagerService {
         // Unknown estimates are non-blocking; IndexedDB remains the final quota authority.
         if (totalBytes > 0 && typeof navigator !== 'undefined' && navigator.storage?.estimate) {
             try {
-                const storage = await getDownloadStorageInfo();
+                const storage = await navigator.storage.estimate();
                 if (typeof storage.quota === 'number' && typeof storage.usage === 'number') {
                     const availableBytes = Math.max(0, storage.quota - storage.usage);
                     const safetyReserve = Math.min(10 * 1024 * 1024, Math.max(1024 * 1024, Math.ceil(totalBytes * 0.05)));
