@@ -887,6 +887,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     // Restore Saved Playback Position on initial mount
     const isInitialPositionRestoredRef = useRef(false);
     const restoredSongIdRef = useRef<string | null>(null);
+    // Null on a fresh WebView mount: lets us adopt an already-running Media3 item.
+    // Within the same mount, a changed URL (e.g. quality switch) still reloads it.
+    const lastNativeSourceRef = useRef<{ songId: string; url: string } | null>(null);
 
     // Monotonically increasing generation counters to guard against out-of-order promise resolutions
     const activePlaybackRequestIdRef = useRef<number>(0);
@@ -953,14 +956,44 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     dispatchPauseWithTrace('Player pauseMusic dispatch site');
                     return;
                 }
-                nativePlaybackService.setMediaItem({
-                    uri: songUrl,
-                    mediaId: targetSongId || songUrl,
-                    title: targetSong?.name || 'Vibe On',
-                    artist: targetSong?.primaryArtists || '',
-                    artworkUri: typeof targetSong?.image === 'string' ? targetSong.image : undefined,
-                }).then(async () => {
+
+                void (async () => {
+                    // The MediaSession service survives Activity/WebView recreation.
+                    // Replacing its current item on remount resets ExoPlayer to 0,
+                    // even when it is already playing the exact same track.
+                    const nativeState = await nativePlaybackService.getPlaybackState();
                     if (currentSongRef.current?.id !== targetSongId) return;
+
+                    const sameNativeTrack = nativeState?.mediaId === targetSongId &&
+                        (nativeState.playbackState === 2 || nativeState.playbackState === 3);
+                    const sourceWasLoadedInThisMount = lastNativeSourceRef.current?.songId === targetSongId;
+
+                    if (sameNativeTrack && !sourceWasLoadedInThisMount) {
+                        const position = Math.max(0, nativeState.positionMs / 1000);
+                        savePlaybackCheckpoint(targetSongId, position);
+                        dispatch(setCurrentTime(position));
+                        isInitialPositionRestoredRef.current = true;
+                        restoredSongIdRef.current = targetSongId || null;
+                        lastNativeSourceRef.current = { songId: targetSongId || '', url: songUrl };
+                        console.info('[PlaybackTrace] Reusing existing Media3 item after WebView mount', {
+                            songId: targetSongId,
+                            position,
+                            isPlaying: nativeState.isPlaying,
+                        });
+                        if (isPlayingRef.current) await nativePlaybackService.play();
+                        else await nativePlaybackService.pause();
+                        return;
+                    }
+
+                    await nativePlaybackService.setMediaItem({
+                        uri: songUrl,
+                        mediaId: targetSongId || songUrl,
+                        title: targetSong?.name || 'Vibe On',
+                        artist: targetSong?.primaryArtists || '',
+                        artworkUri: typeof targetSong?.image === 'string' ? targetSong.image : undefined,
+                    });
+                    if (currentSongRef.current?.id !== targetSongId) return;
+                    lastNativeSourceRef.current = { songId: targetSongId || '', url: songUrl };
                     const pendingRecovery = pendingStreamRecoveryRef.current;
                     const resumeAt = pendingRecovery?.songId === targetSongId
                         ? pendingRecovery.position
@@ -971,8 +1004,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                         restoredSongIdRef.current = targetSongId || null;
                         if (pendingRecovery?.songId === targetSongId) pendingStreamRecoveryRef.current = null;
                     }
+                    if (currentSongRef.current?.id !== targetSongId) return;
                     return isPlayingRef.current ? nativePlaybackService.play() : nativePlaybackService.pause();
-                }).catch((error) => {
+                })().catch((error) => {
                     console.warn('[Player] Media3 could not load the selected track:', error);
                     dispatchPauseWithTrace('Player pauseMusic dispatch site');
                 });
