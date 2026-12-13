@@ -55,7 +55,7 @@ flowchart TD
 
 ## 🧰 Phase 2 — Engineering quality
 
-<kbd>Implementation: present</kbd> <kbd>Current CI: blocked by a unit test failure</kbd>
+<kbd>Implementation: present</kbd> <kbd>Quality Checks: passed</kbd> <kbd>Calling E2E: passed</kbd>
 
 - [x] Add a production-source TypeScript type-check gate.
 - [x] Validate known music API response shapes before caching.
@@ -64,7 +64,7 @@ flowchart TD
 - [x] Enable Redux serializability checks with narrow Redux Persist action exclusions.
 - [x] Classify insufficient-storage preflight errors as permanent so they fail immediately without entering the retry loop.
 - [x] Strengthen the regression test to assert that the preflight rejection performs no retry/follow-up fetch.
-- [ ] Confirm the fix with the currently running Quality Checks and Calling Reliability E2E workflows.
+- [x] Confirm the fix with passing Quality Checks and Calling Reliability E2E workflows.
 - [ ] Continue strict-mode migration and bring test files into a dedicated TypeScript project.
 
 **Exit criteria:** lint, typecheck, unit tests, production build and required E2E workflows pass on the current PR head.
@@ -88,7 +88,7 @@ flowchart TD
 
 ## 📊 Phase 4 — Observability and storage resilience
 
-<kbd>Implementation: partial</kbd> <kbd>CI: blocked by quota-preflight test</kbd>
+<kbd>Implementation: partial</kbd> <kbd>Quota regression: passing in latest CI</kbd>
 
 - [x] Recursively sanitize diagnostic values before persistence.
 - [x] Redact credentials, tokens, sensitive query parameters, email and user identifiers.
@@ -96,7 +96,7 @@ flowchart TD
 - [x] Bound diagnostic history by entry count, age and approximate storage size.
 - [x] Add download quota preflight when Content-Length and StorageManager estimates are available.
 - [x] Fix the quota-preflight retry classification without weakening the storage guard.
-- [ ] Confirm the regression test and full CI suite pass on the latest PR head.
+- [x] Confirm the quota regression test and complete Quality Checks workflow pass.
 - [ ] Verify download failure/retry behavior on Android and web.
 - [ ] Implement authenticated push-subscription persistence.
 - [ ] Implement real Web Push/FCM delivery, authorization and idempotency before enabling push success responses.
@@ -125,7 +125,7 @@ The most recent completed run before the storage retry fix was for commit `02a02
 | Quality Checks | 🔴 Failed | `downloadManager.test.ts`: expected `failed`, observed `downloading` |
 | Calling Reliability E2E | 🔴 Failed | Same shared unit-test failure; browser E2E steps did not run |
 
-That run reported **528 passing tests and 1 failing test**. Root cause: the insufficient-storage preflight error was not included in the permanent-error classification and therefore entered the retry loop. The implementation and regression assertion have now been updated. Quality Checks, Build Android and Calling Reliability E2E have been triggered again for the latest PR head `bdbf390cf9ca2d8cdd8ef81be95e022b669c5996`; results are pending. Do not treat the fix as verified until those runs complete.
+That run reported **528 passing tests and 1 failing test**. Root cause: the insufficient-storage preflight error was not included in the permanent-error classification and therefore entered the retry loop. The implementation and regression assertion have now been updated. On commit `bdbf390cf9ca2d8cdd8ef81be95e022b669c5996`, Quality Checks passed (dependency audits, lint, typecheck, unit tests and production build), and Calling Reliability E2E passed all four browser/Android-WebView-emulation tests. The Android Gradle build was still running when this roadmap update was written. These checks validate the code commit; the current branch may contain a later documentation-only commit.
 
 ## 🔁 Release and deployment sequence
 
