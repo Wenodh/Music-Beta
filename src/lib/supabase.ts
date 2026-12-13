@@ -15,16 +15,13 @@ const isValidSupabaseUrl = (value: string | undefined): value is string => {
 
     try {
         const parsed = new URL(value);
-        return parsed.protocol === 'https:' || parsed.hostname === 'localhost';
+        return parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.hostname === 'localhost');
     } catch {
         return false;
     }
 };
 
-export const isSupabaseConfigured = isValidSupabaseUrl(supabaseUrl)
-    && Boolean(supabaseAnonKey && supabaseAnonKey !== 'placeholder');
-
-if (!isSupabaseConfigured) {
+if (!isValidSupabaseUrl(supabaseUrl) || !supabaseAnonKey || supabaseAnonKey === 'placeholder') {
     throw new Error(
         '[Vibe On] Supabase configuration is missing or invalid. ' +
         'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY before building ' +
@@ -33,4 +30,5 @@ if (!isSupabaseConfigured) {
     );
 }
 
+export const isSupabaseConfigured = true;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
