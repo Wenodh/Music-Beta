@@ -4,6 +4,34 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Fail the production build instead of shipping a Capacitor bundle pointed at a fake Supabase host. */
+const validateSupabaseBuildConfig = {
+    name: 'validate-supabase-build-config',
+    configResolved(config: { command: string; env: Record<string, string> }) {
+        if (config.command !== 'build') return;
+
+        const url = config.env.VITE_SUPABASE_URL?.trim();
+        const anonKey = config.env.VITE_SUPABASE_ANON_KEY?.trim();
+        let validUrl = false;
+
+        try {
+            const parsed = new URL(url || '');
+            validUrl = (parsed.protocol === 'https:' || parsed.hostname === 'localhost')
+                && !parsed.hostname.includes('placeholder');
+        } catch {
+            validUrl = false;
+        }
+
+        if (!validUrl || !anonKey || anonKey === 'placeholder') {
+            throw new Error(
+                '[Vibe On] Build blocked: configure valid VITE_SUPABASE_URL and ' +
+                'VITE_SUPABASE_ANON_KEY in the build environment before creating ' +
+                'web or Android assets.'
+            );
+        }
+    },
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
     build: {
@@ -21,6 +49,7 @@ export default defineConfig({
         chunkSizeWarningLimit: 600,
     },
     plugins: [
+        validateSupabaseBuildConfig,
         tailwindcss(),
         react(),
         VitePWA({
