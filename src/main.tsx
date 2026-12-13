@@ -2,7 +2,11 @@ import './lib/logger/consoleCapture';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { store } from './store';
+import { initializePwaUpdateManager } from './services/pwaUpdateManager';
 import './index.css';
+
+initializePwaUpdateManager(store);
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
@@ -13,19 +17,4 @@ if (rootElement) {
     );
 }
 
-// Register the service worker
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker
-            .register('/sw.js')
-            .then((registration) => {
-                console.log(
-                    'Service Worker registered with scope:',
-                    registration.scope
-                );
-            })
-            .catch((error) => {
-                console.log('Service Worker registration failed:', error);
-            });
-    });
-}
+// Register the PWA worker with playback-aware activation. Android uses its packaged native assets.

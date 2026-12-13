@@ -1,4 +1,4 @@
-import { registerPlugin, PluginListenerHandle } from '@capacitor/core';
+import { Capacitor, registerPlugin, PluginListenerHandle } from '@capacitor/core';
 
 interface Media3Plugin {
     setMediaItem(options: { uri?: string; base64?: string; title: string; artist: string; mediaId: string; artworkUri?: string }): Promise<void>;
@@ -16,11 +16,12 @@ interface Media3Plugin {
 const Media3 = registerPlugin<Media3Plugin>('VibeOnPlayback');
 
 class NativePlaybackService {
-    // Temporarily keep Android on the proven Web Audio/HTMLMediaElement path while
-    // isolating the native Media3 launch regression. Re-enable after native smoke tests.
-    readonly isAvailable = false;
+    /** Native Media3 is enabled only when the Android bridge is actually registered. */
+    get isAvailable(): boolean {
+        return Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('VibeOnPlayback');
+    }
 
-    private async invoke<T>(operation: () => Promise<T>, attempts = 8): Promise<T> {
+    private async invoke<T>(operation: () => Promise<T>, attempts = 20): Promise<T> {
         let lastError: unknown;
         for (let attempt = 0; attempt < attempts; attempt += 1) {
             try { return await operation(); }
@@ -38,12 +39,13 @@ class NativePlaybackService {
         if (options.uri.startsWith('blob:')) {
             const blob = await fetch(options.uri).then((response) => response.blob());
             const bytes = new Uint8Array(await blob.arrayBuffer());
-            let binary = '';
-            const chunkSize = 0x8000;
+            // Encode aligned chunks to avoid constructing a second full-size binary string.
+            const chunkSize = 0x6000; // divisible by 3, so independently encoded chunks concatenate safely.
+            const encodedChunks: string[] = [];
             for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-                binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+                encodedChunks.push(btoa(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))));
             }
-            const base64 = btoa(binary);
+            const base64 = encodedChunks.join('');
             await this.invoke(() => Media3.setMediaItem({ ...options, uri: undefined, base64 }));
             return;
         }
