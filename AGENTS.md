@@ -99,3 +99,23 @@ All AI agents working on this project **must** adhere to the following rules:
 - If no verified free option exists, stop and explain the limitation. Do not proceed with a paid option.
 - Do not use Vercel paid sandboxes or billable execution features. Prefer local execution or verified free GitHub workflows within their free allowance.
 - Do not claim tests passed unless they were actually run. If a free execution environment is unavailable, report the verification gap clearly.
+
+
+## 🧭 Documentation authority and current implementation status
+
+> [!IMPORTANT]
+> The active implementation record is [docs/ROADMAP.md](docs/ROADMAP.md). Older phase specifications and audit reports are historical design/verification artifacts; do not treat their target versions, test totals, or “production verified” labels as current without re-running checks against the current branch.
+
+### Current implementation boundaries
+- Web/PWA playback uses the HTML media/Web Audio path. Android uses the Capacitor native playback plugin when it is registered and routes playback through Media3; the two paths do not yet have complete feature parity.
+- E2EE peer identity changes require explicit fingerprint verification. Do not add plaintext fallback for encrypted messages.
+- TURN credentials are issued by the Supabase Edge Function when configured. STUN-only fallback is not equivalent to TURN relay availability.
+- Push delivery is not operational until authenticated subscription persistence and a real provider transport are implemented and configured.
+- Supabase migrations and Edge Function deployment are separate operational steps; merging source code does not apply them to a live project.
+
+### Documentation maintenance rules
+1. Keep README links and file paths accurate; remove references to files that do not exist.
+2. Label proposals, implemented code, automated verification, physical-device verification, and deployment as separate states.
+3. Include a Mermaid diagram when it clarifies a non-trivial flow; keep diagrams synchronized with actual code.
+4. Use GitHub-supported Markdown callouts, tables, badges, and emoji sparingly. Do not rely on raw HTML/CSS, custom colors, or animated Markdown features that GitHub does not support.
+5. Keep detailed feature specifications only when they add unique value. Link to canonical docs instead of duplicating setup instructions.
