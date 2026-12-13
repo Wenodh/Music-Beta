@@ -252,7 +252,7 @@ export class MusicApiService {
 
     public isValidMusicPayload(payload: any): boolean {
         if (!payload || typeof payload !== 'object') return false;
-        if (Array.isArray(payload)) return payload.length > 0;
+        if (Array.isArray(payload)) return true;
         const status = typeof payload.status === 'string' ? payload.status.toUpperCase() : '';
         if (['FAILED', 'ERROR'].includes(status) || payload.error) return false;
         if (typeof payload.message === 'string' && /rate limit|blocked|denied|failed|not found/i.test(payload.message)) return false;
