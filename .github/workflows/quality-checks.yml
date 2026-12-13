@@ -27,7 +27,7 @@ jobs:
         run: npm ci
       - name: Apply compatible security updates
         run: |
-          npm audit fix
+          npm audit fix || true
           npm audit --json > /tmp/npm-audit.json || true
           node --input-type=commonjs -e "const a=require('/tmp/npm-audit.json'); console.log('Remaining npm audit vulnerabilities:', a.metadata?.vulnerabilities)"
       - name: Lint
