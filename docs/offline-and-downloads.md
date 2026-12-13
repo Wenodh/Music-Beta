@@ -1,5 +1,9 @@
 # Vibe On — Audio Quality & Offline Experience Architecture
 
+> [!NOTE]
+> **Feature reference:** this document describes intended behavior and design details. Verify the current implementation and platform availability before treating a feature as shipped. Current status: [Engineering Roadmap](ROADMAP.md).
+
+
 > **Sprint Reference**: Sprint 3.5: Audio Quality & Offline Experience
 > **Status**: Production Implementation
 
