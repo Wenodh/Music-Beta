@@ -52,6 +52,8 @@ import { soundService } from '../services/soundService';
 import { nativeCallNotificationService } from '../services/nativeCallNotificationService';
 import { guestSessionService } from '../services/guestSessionService';
 
+const isPeerConnectionClosed = (connection: RTCPeerConnection): boolean => connection.connectionState === 'closed';
+
 export interface DirectCommunicationContextValue {
     sendDirectMessage: (friendId: string, text: string) => Promise<void>;
     callFriend: (friend: Friend, requestedCallType?: CallType) => Promise<void>;
