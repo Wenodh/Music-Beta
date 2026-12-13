@@ -43,6 +43,17 @@ public final class VibeOnPlaybackPlugin extends Plugin {
             plugin.notifyListeners("nextTrackRequested", payload);
         }
     }
+    private static String getPlayWhenReadyChangeReasonName(int reason) {
+        switch (reason) {
+            case Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST: return "user-request";
+            case Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS: return "audio-focus-loss";
+            case Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY: return "audio-becoming-noisy";
+            case Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE: return "remote";
+            case Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM: return "end-of-media-item";
+            default: return "unknown";
+        }
+    }
+
     private void connectController() {
         if (controllerFuture != null) return;
         SessionToken token = new SessionToken(getContext(),
@@ -59,6 +70,8 @@ public final class VibeOnPlaybackPlugin extends Plugin {
                         JSObject intent = new JSObject();
                         intent.put("playWhenReady", playWhenReady);
                         intent.put("audioFocusLoss", reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS);
+                        intent.put("changeReason", reason);
+                        intent.put("changeReasonName", getPlayWhenReadyChangeReasonName(reason));
                         notifyListeners("playbackIntentChanged", intent);
                     }
 
