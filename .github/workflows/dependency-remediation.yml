@@ -1,0 +1,87 @@
+name: Remediate dependency vulnerabilities
+
+on:
+  push:
+    branches:
+      - fix/android-google-oauth-callback
+    paths:
+      - .github/workflows/dependency-remediation.yml
+
+permissions:
+  contents: write
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/android-google-oauth-callback
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Move Capacitor CLI to development dependencies
+        run: npm install --save-dev @capacitor/cli@^8.6.0 --package-lock-only --ignore-scripts --no-audit
+
+      - name: Apply non-breaking npm security updates
+        run: npm audit fix --package-lock-only --ignore-scripts || true
+
+      - name: Install the resolved dependency tree
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+        env:
+          VITE_SUPABASE_URL: https://supabase.test.invalid
+          VITE_SUPABASE_ANON_KEY: ci-test-anon-key
+
+      - name: Build web app
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Report production and full dependency audits
+        run: |
+          npm audit --json > /tmp/full-audit.json || true
+          npm audit --omit=dev --json > /tmp/production-audit.json || true
+          node <<'NODE'
+          const fs = require('node:fs');
+          for (const [label, path] of [
+            ['full', '/tmp/full-audit.json'],
+            ['production', '/tmp/production-audit.json'],
+          ]) {
+            const report = JSON.parse(fs.readFileSync(path, 'utf8'));
+            console.log(JSON.stringify({
+              audit: label,
+              metadata: report.metadata?.vulnerabilities,
+              packages: Object.entries(report.vulnerabilities || {}).map(([name, item]) => ({
+                name,
+                severity: item.severity,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+              })),
+            }, null, 2));
+          }
+          NODE
+
+      - name: Commit dependency updates
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "No dependency manifest or lockfile changes were produced."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "fix(deps): apply compatible security updates"
+          git push origin HEAD:fix/android-google-oauth-callback
