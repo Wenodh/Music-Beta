@@ -7,6 +7,7 @@ export const redactDiagnosticText = (input: string): string => input
     .replace(BEARER, 'Bearer [REDACTED]')
     .replace(JWT, '[REDACTED_JWT]')
     .replace(SENSITIVE_QUERY, '$1[REDACTED]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
     .replace(/((?:password|authorization|cookie|secret|api[_-]?key)\s*[:=]\s*)["']?[^\s,"'}]+/gi, '$1[REDACTED]')
     .slice(0, 1200);
 
