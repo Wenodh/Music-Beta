@@ -83,6 +83,13 @@ describe('MusicApiService Comprehensive Resilience Tests (Sprint 1.2)', () => {
         expect(service.getCachedData('/api/error-test')).toBeNull();
     });
 
+    it('rejects arbitrary objects that do not match a supported music API response shape', async () => {
+        (axios.get as any).mockResolvedValue({ data: { unexpected: { payload: true } } });
+
+        await expect(service.fetchWithFallback('/api/unexpected-shape')).rejects.toThrow();
+        expect(service.getCachedData('/api/unexpected-shape')).toBeNull();
+    });
+
     it('6. Cached content displayed when both providers fail', async () => {
         (axios.get as any).mockResolvedValueOnce({
             data: {
