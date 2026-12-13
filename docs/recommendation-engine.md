@@ -1,5 +1,9 @@
 # Vibe On — Recommendation Engine Architecture & Scoring Model
 
+> [!NOTE]
+> **Feature reference:** this document describes intended behavior and design details. Verify the current implementation and platform availability before treating a feature as shipped. Current status: [Engineering Roadmap](ROADMAP.md).
+
+
 > **Sprint Reference**: Sprint 3.2: Intelligent Music Discovery
 > **Status**: Production Implementation
 
