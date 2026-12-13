@@ -1,4 +1,7 @@
-# Vibe On — Comprehensive Product Roadmap & Architectural Assessment 🚀
+# 📍 Vibe On — Historical Product Roadmap & Architectural Assessment
+
+> [!WARNING]
+> **Historical assessment, not the live execution tracker.** This document contains a prior architectural assessment and proposed feature phases. Its dates, version numbers, priorities, test totals and “current phase” statements may be stale. For current implementation and verification status, use [the canonical engineering roadmap](ROADMAP.md). Do not use this historical proposal as evidence that a feature is shipped.
 
 > **Document Status**: Production Architecture & Engineering Assessment
 > **Application Version**: 1.0.3 (Android versionCode: 7)
