@@ -20,7 +20,7 @@ export const parseNativeOAuthCallback = (rawUrl: string): NativeOAuthCallback =>
     if (
         url.protocol !== 'com.wenodh.vibeon:' ||
         url.hostname !== 'auth' ||
-        url.pathname.replace(/\\/$/, '') !== '/callback'
+        url.pathname.replace(/\/$/, '') !== '/callback'
     ) {
         return null;
     }
