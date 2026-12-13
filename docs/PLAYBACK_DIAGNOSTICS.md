@@ -23,3 +23,13 @@ Media3 exposes two different signals:
 Do not dispatch Redux `pauseMusic()` from `isPlaying=false` alone. During a track change, Media3 can temporarily stop rendering audio while keeping `playWhenReady=true`; treating that temporary state as a user pause creates a pause/resume flicker and can interrupt track transitions. The Android player listener now uses playback intent for pause decisions and uses `isPlaying=true` only as a positive reconciliation signal.
 
 When investigating a reported pause, correlate the song ID, Media3 `playWhenReady` transition/reason, playback state, and Redux pause-dispatch trace. A pause stack originating in the Android bridge is not sufficient evidence of a user pressing Pause.
+
+
+## Android: preserve playback across app minimize/resume
+
+Media3 playback is owned by `VibeOnPlaybackService`, which can outlive the Capacitor Activity/WebView. When the WebView is recreated, the Player component must first inspect the existing Media3 session before setting a media item.
+
+- If the native session already contains the same song and is in BUFFERING or READY, reuse it. Do not call `setMediaItem()` again: that resets ExoPlayer's position.
+- Sync the current native position back into the playback checkpoint and Redux state when adopting the existing item.
+- Only load a new media item when the song changes, the native item is absent/ended, or the source URL changes during the current WebView mount (for example, a quality change).
+- Validate by starting a track, minimizing the Android app for at least 30 seconds, and reopening it. The same track should continue at its existing position; also verify a track change and quality change still load correctly.
