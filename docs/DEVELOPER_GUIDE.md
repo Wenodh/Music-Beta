@@ -1,8 +1,39 @@
-# Vibe On — Canonical Developer Guide 🛠️
+# 🛠️ Vibe On — Canonical Developer Guide
 
 Welcome to the **Vibe On** Canonical Developer Guide. This document serves as the single, comprehensive technical reference for working with the Vibe On project. It details local development setups, the directory structure, the technical architecture, and guides on workflows, optimizations, and troubleshooting.
 
 ---
+
+## 🧭 Current implementation status (December 2026)
+
+Use [the engineering roadmap](ROADMAP.md) as the source of truth for active work and validation. This guide is the canonical developer reference; historical audit documents are not live status reports.
+
+### Runtime boundaries
+
+| Concern | Current behavior | Important limitation |
+|---|---|---|
+| Web playback | HTML media + Web Audio path | Browser autoplay and background policies still apply |
+| Android playback | Capacitor plugin → AndroidX Media3 when available | Native equalizer, software boost, visualizer and gapless/crossfade parity remain outstanding |
+| Offline media | IndexedDB-backed downloads with quota preflight where supported | Browser quota estimates are advisory; final writes can still fail |
+| E2EE | Non-extractable local private key and verified peer fingerprints | A changed peer key must be verified out-of-band before trust is restored |
+| Calling | Supabase signaling plus WebRTC ICE configuration | TURN relay requires configured credentials; STUN-only is not reliable across every NAT |
+| Diagnostics | Sanitized and bounded local diagnostic history | Sanitization reduces accidental exposure; it does not make client logs a secure secret store |
+| Push | Fail-closed placeholder until delivery is implemented | Do not report a push as delivered when no provider transport ran |
+
+### Runtime topology
+
+```mermaid
+flowchart TB
+  UI[React UI] --> STORE[Redux Toolkit]
+  UI --> SERVICES[Domain services]
+  SERVICES --> MUSIC[Music API provider]
+  SERVICES --> DB[IndexedDB / local storage]
+  SERVICES --> SB[Supabase Auth / Postgres / Realtime]
+  SERVICES --> WEBRTC[WebRTC + ICE service]
+  SERVICES --> NATIVE[Capacitor native bridge]
+  NATIVE --> MEDIA3[Android Media3 service]
+  SERVICES --> LOGS[Sanitized diagnostics]
+```
 
 ## 🏗️ Technical Architecture Overview
 
