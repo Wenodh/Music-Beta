@@ -709,8 +709,15 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 else listeners.push(handle);
             }).catch((error) => console.warn('[Player] Media3 listener unavailable:', error));
         };
-        register(nativePlaybackService.addPlaybackIntentListener(({ playWhenReady, audioFocusLoss }) => {
+        register(nativePlaybackService.addPlaybackIntentListener(({ playWhenReady, audioFocusLoss, changeReason, changeReasonName }) => {
             if (disposed) return;
+            console.info('[PlaybackTrace] Media3 playback intent changed', {
+                songId: currentSongRef.current?.id,
+                playWhenReady,
+                audioFocusLoss,
+                changeReason,
+                changeReasonName,
+            });
 
             // Media3 can report isPlaying=false while a new item is buffering.
             // playWhenReady is the user's/system's playback intent and remains true
