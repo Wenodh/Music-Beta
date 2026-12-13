@@ -24,6 +24,7 @@ public final class VibeOnPlaybackPlugin extends Plugin {
     private MediaController controller;
     private ListenableFuture<MediaController> controllerFuture;
     private Player.Listener playerListener;
+    private static volatile VibeOnPlaybackPlugin activePlugin;
 
     @Override
     public void load() {
@@ -31,8 +32,17 @@ public final class VibeOnPlaybackPlugin extends Plugin {
         // initialized on first playback command to keep startup independent of
         // native audio/service initialization.
         super.load();
+        activePlugin = this;
     }
 
+    static void dispatchNextTrackRequest() {
+        VibeOnPlaybackPlugin plugin = activePlugin;
+        if (plugin != null) {
+            JSObject payload = new JSObject();
+            payload.put("source", "android-media-notification");
+            plugin.notifyListeners("nextTrackRequested", payload);
+        }
+    }
     private void connectController() {
         if (controllerFuture != null) return;
         SessionToken token = new SessionToken(getContext(),
@@ -154,6 +164,7 @@ public final class VibeOnPlaybackPlugin extends Plugin {
         if (controller != null && playerListener != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         controller = null;
+        if (activePlugin == this) activePlugin = null;
         super.handleOnDestroy();
     }
 }
