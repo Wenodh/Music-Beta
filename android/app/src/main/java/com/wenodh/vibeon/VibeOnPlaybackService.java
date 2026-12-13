@@ -28,6 +28,20 @@ public final class VibeOnPlaybackService extends MediaSessionService {
     private File activeOfflineFile;
     private static final String COMMAND_NEXT_TRACK = "com.wenodh.vibeon.NEXT_TRACK";
     private final SessionCommand nextTrackCommand = new SessionCommand(COMMAND_NEXT_TRACK, Bundle.EMPTY);
+    private CommandButton nextButton;
+    private final Player.Listener notificationControlsListener = new Player.Listener() {
+        @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { updateNotificationButtons(playWhenReady); }
+    };
+
+    private void updateNotificationButtons(boolean isPlaying) {
+        if (mediaSession == null || nextButton == null) return;
+        CommandButton playPauseButton = new CommandButton.Builder(isPlaying ? CommandButton.ICON_PAUSE : CommandButton.ICON_PLAY)
+                .setDisplayName(isPlaying ? "Pause" : "Play")
+                .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
+                .setSlots(new int[] { CommandButton.SLOT_CENTRAL })
+                .build();
+        mediaSession.setMediaButtonPreferences(java.util.Arrays.asList(playPauseButton, nextButton));
+    }
 
     private final Player.Listener cacheLifecycleListener = new Player.Listener() {
         @Override
@@ -105,14 +119,15 @@ public final class VibeOnPlaybackService extends MediaSessionService {
             }
         };
 
-        CommandButton nextButton = new CommandButton.Builder(CommandButton.ICON_NEXT)
+        nextButton = new CommandButton.Builder(CommandButton.ICON_NEXT)
                 .setDisplayName("Next")
                 .setSessionCommand(nextTrackCommand)
                 .setCustomIconResId(android.R.drawable.ic_media_next)
                 .setSlots(new int[] { CommandButton.SLOT_FORWARD })
                 .build();
         mediaSession = new MediaSession.Builder(this, player).setCallback(sessionCallback).build();
-        mediaSession.setCustomLayout(Collections.singletonList(nextButton));
+        player.addListener(notificationControlsListener);
+        updateNotificationButtons(player.getPlayWhenReady());
     }
 
     @Override
@@ -136,6 +151,7 @@ public final class VibeOnPlaybackService extends MediaSessionService {
         }
         if (player != null) {
             player.removeListener(cacheLifecycleListener);
+            player.removeListener(notificationControlsListener);
             player.release();
             player = null;
         }
