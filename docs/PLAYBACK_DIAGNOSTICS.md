@@ -33,3 +33,12 @@ Media3 playback is owned by `VibeOnPlaybackService`, which can outlive the Capac
 - Sync the current native position back into the playback checkpoint and Redux state when adopting the existing item.
 - Only load a new media item when the song changes, the native item is absent/ended, or the source URL changes during the current WebView mount (for example, a quality change).
 - Validate by starting a track, minimizing the Android app for at least 30 seconds, and reopening it. The same track should continue at its existing position; also verify a track change and quality change still load correctly.
+
+## Android notification: Next track
+
+The Media3 session exposes a **Next** media-button preference as a custom session command. The native playback service forwards that command through the Capacitor `nextTrackRequested` event; `Player` handles it with the same `playNextInQueue(true)` Redux action used by the in-app Next control.
+
+- The notification keeps a Play/Pause control and adds Next in the forward slot.
+- Next follows the current Redux queue, shuffle, and manual-skip behavior rather than maintaining a second native queue.
+- This requires the Capacitor WebView/plugin to be alive so the Redux queue can handle the request. A process-death-safe native queue is not part of this change.
+- Validate on a physical Android device: start playback with at least two queued songs, collapse the app, tap Next in the media notification, and confirm the next queued song starts and the title/artwork update. Repeat with shuffle enabled and at the end of the queue.
