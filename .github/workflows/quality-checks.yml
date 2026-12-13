@@ -60,10 +60,16 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Move Capacitor CLI to development dependencies
-        run: npm install --save-dev @capacitor/cli@^8.6.0 --package-lock-only --ignore-scripts --no-audit
+      - name: Remove unused Capacitor asset generator
+        run: npm uninstall @capacitor/assets --save-dev --package-lock-only --ignore-scripts --no-audit
 
-      - name: Apply non-breaking dependency security updates
+      - name: Pin patched Workbox build-tool dependencies
+        run: |
+          npm pkg set 'overrides.workbox-build.glob=^14.0.6'
+          npm pkg set 'overrides.workbox-build.minimatch=^11.0.12'
+          npm install --package-lock-only --ignore-scripts --no-audit
+
+      - name: Apply remaining compatible dependency security updates
         run: npm audit fix --package-lock-only --ignore-scripts || true
 
       - name: Install updated dependency tree
