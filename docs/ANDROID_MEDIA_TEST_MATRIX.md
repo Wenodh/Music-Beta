@@ -1,5 +1,9 @@
 # Android media playback and calling device test matrix
 
+> [!IMPORTANT]
+> **Validation boundary:** a successful Android build or browser test does not replace physical-device testing. Record device model, Android version, app build/commit, network, expected result, actual result and evidence for every scenario. See [Engineering Roadmap](ROADMAP.md).
+
+
 Run these checks on physical devices before releasing a playback/calling reliability change. Browser emulation and a successful Gradle build do not validate Android audio focus, notification, Bluetooth routing, or OEM background restrictions.
 
 ## Playback matrix
@@ -39,3 +43,17 @@ Android app playback is now routed through AndroidX Media3:
 ## Evidence to capture
 
 Record device model, Android version, app build, steps, expected/actual result, and a short screen recording for failures. Do not treat an emulator pass as a physical-device pass.
+
+
+## 🧪 Validation flow
+
+```mermaid
+flowchart TD
+  A[Install exact candidate build] --> B[Record device and OS details]
+  B --> C[Run playback scenarios]
+  C --> D[Run calling and audio-route scenarios]
+  D --> E[Capture logs and observed behavior]
+  E --> F{All expected results met?}
+  F -->|Yes| G[Record device validation as passed]
+  F -->|No| H[Create reproducible defect and retest]
+```
