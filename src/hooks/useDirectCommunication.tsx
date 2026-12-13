@@ -640,7 +640,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
         };
 
         const attemptIceRestart = async () => {
-            if (pc.connectionState === 'closed' || peerConnectionRef.current !== pc ||
+            if (isPeerConnectionClosed(pc) || peerConnectionRef.current !== pc ||
                 iceRestartAttemptsRef.current >= MAX_ICE_RESTART_ATTEMPTS) return;
 
             // ICE restart is another offer. Serialize it with Perfect Negotiation so a network
