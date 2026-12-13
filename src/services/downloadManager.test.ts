@@ -152,11 +152,7 @@ describe('DownloadManagerService', () => {
 
     describe('Storage-aware downloads', () => {
         it('rejects a download before buffering when remaining quota is insufficient', async () => {
-            const { getDownloadStorageInfo } = await import('../utils/db');
-            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn() }, configurable: true });
-            vi.mocked(getDownloadStorageInfo).mockResolvedValue({
-                count: 0, totalSize: 0, quota: 100, usage: 90,
-            });
+            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn().mockResolvedValue({ quota: 100, usage: 90 }) }, configurable: true });
             global.fetch = vi.fn().mockResolvedValue(new Response('audio-data', {
                 status: 200,
                 headers: { 'content-length': '50', 'content-type': 'audio/mpeg' },
@@ -165,13 +161,11 @@ describe('DownloadManagerService', () => {
             await manager.enqueueSong(sampleSong2);
             await vi.waitFor(() => expect(manager.getJob('song-2')?.status).toBe('failed'));
             expect(manager.getJob('song-2')?.error).toContain('Not enough device storage');
-            expect(getDownloadStorageInfo).toHaveBeenCalled();
+
         });
 
         it('continues when browser storage estimates are unavailable', async () => {
-            const { getDownloadStorageInfo } = await import('../utils/db');
-            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn() }, configurable: true });
-            vi.mocked(getDownloadStorageInfo).mockResolvedValue({ count: 0, totalSize: 0 });
+            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn().mockResolvedValue({}) }, configurable: true });
             global.fetch = vi.fn()
                 .mockResolvedValueOnce(new Response('audio-data', {
                     status: 200,
