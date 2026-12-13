@@ -435,7 +435,7 @@ class E2EEService {
         const ciphertextBuffer = await cryptoObj.subtle.encrypt(
             {
                 name: AES_ALGORITHM,
-                iv,
+                iv: iv as unknown as BufferSource,
             },
             sharedAesKey,
             encodedText
@@ -486,7 +486,7 @@ class E2EEService {
                 iv,
             },
             sharedAesKey,
-            ciphertext
+            ciphertext as unknown as BufferSource
         );
 
         return new TextDecoder().decode(decryptedBuffer);
