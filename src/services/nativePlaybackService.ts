@@ -11,7 +11,7 @@ interface Media3Plugin {
     addListener(event: 'playbackEnded', listener: () => void): Promise<PluginListenerHandle>;
     addListener(event: 'nextTrackRequested', listener: (data: { source: string }) => void): Promise<PluginListenerHandle>;
     addListener(event: 'playbackChanged', listener: (data: { isPlaying: boolean }) => void): Promise<PluginListenerHandle>;
-    addListener(event: 'playbackIntentChanged', listener: (data: { playWhenReady: boolean; audioFocusLoss: boolean }) => void): Promise<PluginListenerHandle>;
+    addListener(event: 'playbackIntentChanged', listener: (data: { playWhenReady: boolean; audioFocusLoss: boolean; changeReason: number; changeReasonName: string }) => void): Promise<PluginListenerHandle>;
 }
 
 const Media3 = registerPlugin<Media3Plugin>('VibeOnPlayback');
