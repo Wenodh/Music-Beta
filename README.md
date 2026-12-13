@@ -5,12 +5,7 @@
   A React + TypeScript music experience for the web and Android.
 </p>
 
-<p align="center">
-  ![React](https://img.shields.io/badge/React-UI-149ECA?logo=react&logoColor=white)
-  ![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?logo=typescript&logoColor=white)
-  ![Capacitor](https://img.shields.io/badge/Capacitor-Android-119EFF?logo=capacitor&logoColor=white)
-  ![Supabase](https://img.shields.io/badge/Supabase-auth%20%26%20sync-3ECF8E?logo=supabase&logoColor=white)
-</p>
+![React](https://img.shields.io/badge/React-UI-149ECA?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?logo=typescript&logoColor=white) ![Capacitor](https://img.shields.io/badge/Capacitor-Android-119EFF?logo=capacitor&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-auth%20%26%20sync-3ECF8E?logo=supabase&logoColor=white)
 
 > [!NOTE]
 > This README describes the repository's current architecture at a high level. Feature availability can differ between web and Android; consult the implementation status and platform matrix in the documentation before assuming parity.
@@ -82,7 +77,7 @@ Android and web playback are not yet feature-identical. See [Android media test 
 git clone https://github.com/Wenodh/Music-Beta.git
 cd Music-Beta
 npm ci
-cp .env.example .env   # if the example file exists; otherwise create .env
+# Create .env locally and add the required Supabase configuration
 npm run dev
 ```
 
