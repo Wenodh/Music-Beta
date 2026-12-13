@@ -607,7 +607,7 @@ export class DownloadManagerService {
                 job.retryCount = attempt;
 
                 // Permanent errors (e.g. QuotaExceededError, 404 / 403 or invalid stream URL) should fail immediately
-                if (downloadError?.message?.includes('Storage quota exceeded') || downloadError?.name === 'QuotaExceededError' || downloadError?.message?.includes('404') || downloadError?.message?.includes('403') || downloadError?.message?.includes('No valid audio URL')) {
+                if (downloadError?.message?.includes('Storage quota exceeded') || downloadError?.name === 'QuotaExceededError' || downloadError?.name === 'InsufficientStorageError' || downloadError?.message?.includes('404') || downloadError?.message?.includes('403') || downloadError?.message?.includes('No valid audio URL')) {
                     throw downloadError;
                 }
 
@@ -658,7 +658,9 @@ export class DownloadManagerService {
                     const availableBytes = Math.max(0, storage.quota - storage.usage);
                     const safetyReserve = Math.min(10 * 1024 * 1024, Math.max(1024 * 1024, Math.ceil(totalBytes * 0.05)));
                     if (availableBytes < totalBytes + safetyReserve) {
-                        throw new Error('Not enough device storage for this download. Free up space and try again.');
+                        const storageError = new Error('Not enough device storage for this download. Free up space and try again.');
+                        storageError.name = 'InsufficientStorageError';
+                        throw storageError;
                     }
                 }
             } catch (error) {
