@@ -966,9 +966,11 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
                     const sameNativeTrack = nativeState?.mediaId === targetSongId &&
                         (nativeState.playbackState === 2 || nativeState.playbackState === 3);
-                    const sourceWasLoadedInThisMount = lastNativeSourceRef.current?.songId === targetSongId;
+                    const canReuseNativeTrack = !lastNativeSourceRef.current ||
+                        (lastNativeSourceRef.current.songId === targetSongId &&
+                            lastNativeSourceRef.current.url === songUrl);
 
-                    if (sameNativeTrack && !sourceWasLoadedInThisMount) {
+                    if (sameNativeTrack && canReuseNativeTrack) {
                         const position = Math.max(0, nativeState.positionMs / 1000);
                         savePlaybackCheckpoint(targetSongId, position);
                         dispatch(setCurrentTime(position));
