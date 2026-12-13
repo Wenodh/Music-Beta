@@ -62,7 +62,9 @@ flowchart TD
 - [x] Centralize error classification and safe diagnostic metadata.
 - [x] Bound lazy-chunk recovery to avoid reload loops.
 - [x] Enable Redux serializability checks with narrow Redux Persist action exclusions.
-- [ ] Resolve the current failing unit test and rerun the complete CI suite.
+- [x] Classify insufficient-storage preflight errors as permanent so they fail immediately without entering the retry loop.
+- [x] Strengthen the regression test to assert that the preflight rejection performs no retry/follow-up fetch.
+- [ ] Confirm the fix with the currently running Quality Checks and Calling Reliability E2E workflows.
 - [ ] Continue strict-mode migration and bring test files into a dedicated TypeScript project.
 
 **Exit criteria:** lint, typecheck, unit tests, production build and required E2E workflows pass on the current PR head.
@@ -93,7 +95,8 @@ flowchart TD
 - [x] Sanitize legacy stored diagnostic entries during load.
 - [x] Bound diagnostic history by entry count, age and approximate storage size.
 - [x] Add download quota preflight when Content-Length and StorageManager estimates are available.
-- [ ] Fix the failing quota-preflight test without weakening the production behavior.
+- [x] Fix the quota-preflight retry classification without weakening the storage guard.
+- [ ] Confirm the regression test and full CI suite pass on the latest PR head.
 - [ ] Verify download failure/retry behavior on Android and web.
 - [ ] Implement authenticated push-subscription persistence.
 - [ ] Implement real Web Push/FCM delivery, authorization and idempotency before enabling push success responses.
@@ -114,15 +117,15 @@ flowchart TD
 
 ## 🧪 Current CI baseline
 
-The last inspected CI run for commit `676e92a960d5c508fc61941ca7f6875498aef610` reported:
+The most recent completed run before the storage retry fix was for commit `02a02c0c97709f78572b6a180a4a1b5aebda332c`:
 
 | Workflow | Result | Detail |
 |---|---|---|
-| Build Android | 🟢 Passed | Build workflow completed successfully |
-| Quality Checks | 🔴 Failed | `downloadManager.test.ts`: quota-preflight test expected `failed`, observed `downloading` |
-| Calling Reliability E2E | 🔴 Failed | Same unit-test failure in the shared test run |
+| Build Android | 🟢 Passed | Android packaging completed successfully |
+| Quality Checks | 🔴 Failed | `downloadManager.test.ts`: expected `failed`, observed `downloading` |
+| Calling Reliability E2E | 🔴 Failed | Same shared unit-test failure; browser E2E steps did not run |
 
-The run reported **528 passing tests and 1 failing test**. This is a historical baseline for that commit, not a claim about subsequent documentation commits. Check the latest PR checks for current status.
+That run reported **528 passing tests and 1 failing test**. Root cause: the insufficient-storage preflight error was not included in the permanent-error classification and therefore entered the retry loop. The implementation and regression assertion have now been updated. Quality Checks, Build Android and Calling Reliability E2E have been triggered again for the latest PR head `bdbf390cf9ca2d8cdd8ef81be95e022b669c5996`; results are pending. Do not treat the fix as verified until those runs complete.
 
 ## 🔁 Release and deployment sequence
 
