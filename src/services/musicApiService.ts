@@ -326,7 +326,7 @@ export class MusicApiService {
         options: FetchOptions = {}
     ): Promise<ApiResponse<T>> {
         const key = cacheKey || pathAndQuery;
-        const callerSignal = config.signal;
+        const callerSignal = config.signal as AbortSignal | undefined;
         if (options.forceRefresh) this.metrics.backgroundRefreshes += 1;
         else this.metrics.logicalRequests += 1;
         await this.storageReady;
