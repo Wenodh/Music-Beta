@@ -16,7 +16,7 @@ const validateSupabaseBuildConfig = {
 
         try {
             const parsed = new URL(url || '');
-            validUrl = (parsed.protocol === 'https:' || parsed.hostname === 'localhost')
+            validUrl = (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.hostname === 'localhost'))
                 && !parsed.hostname.includes('placeholder');
         } catch {
             validUrl = false;
