@@ -34,13 +34,13 @@ import { socialService } from '../../services/socialService';
 import { socialNotificationService } from '../../services/socialNotificationService';
 import {
     removeFriendLocal,
+    type Friend,
     getFriendsLocal,
     saveFriendLocal,
     deleteDirectMessageLocal,
     clearDirectMessagesForFriendLocal,
 } from '../../utils/friendsDb';
 import { setFriendsList } from '../../features/friends/friendsSlice';
-import { Friend } from '../../types/friends';
 import type { StoredCryptoKey } from '../../utils/friendsDb';
 import { e2eeService } from '../../services/e2eeService';
 import { showToast } from '../../features/ui/uiSlice';
@@ -150,7 +150,7 @@ export const FriendsModal: React.FC = () => {
     useBackHandler(isFriendsModalOpen && isNotificationPanelOpen, {
         id: 'friends-notifications-modal',
         priority: backNavigationService.PRIORITY.NESTED_SHEET_OR_MENU + 20,
-        onBack: () => dispatch(setIsNotificationPanelOpen(false)),
+        onBack: () => { dispatch(setIsNotificationPanelOpen(false)); },
     });
 
     useBackHandler(isFriendsModalOpen && isAddFriendOpen, {
@@ -162,13 +162,13 @@ export const FriendsModal: React.FC = () => {
     useBackHandler(isFriendsModalOpen && Boolean(activeProfileView), {
         id: 'friends-active-profile-view',
         priority: backNavigationService.PRIORITY.NESTED_SUB_VIEW + 10,
-        onBack: () => dispatch(setActiveProfileView(null)),
+        onBack: () => { dispatch(setActiveProfileView(null)); },
     });
 
     useBackHandler(isFriendsModalOpen && Boolean(activeFriendId), {
         id: 'friends-active-chat-view',
         priority: backNavigationService.PRIORITY.NESTED_SUB_VIEW,
-        onBack: () => dispatch(setActiveFriendId(null)),
+        onBack: () => { dispatch(setActiveFriendId(null)); },
     });
 
     // Load cloud friends and notifications when modal opens for authenticated users
