@@ -9,7 +9,7 @@ import {
 } from 'react-icons/io5';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
-import { startSession, joinSession, leaveSession, setParticipants } from '../../features/session/sessionSlice';
+import { startSession, joinSession, leaveSession, setParticipants, setPublicParties, setSelectedCategoryFilter } from '../../features/session/sessionSlice';
 import { showToast } from '../../features/ui/uiSlice';
 import { SessionChat } from '../session/SessionChat';
 
@@ -245,9 +245,7 @@ const SessionModal: React.FC<SessionModalProps> = ({
                                         key={cat}
                                         onClick={() => {
                                             setSelectedCategory(cat);
-                                            partyService.fetchPublicParties(cat).then(res => {
-                                                if (res) dispatch(setPublicParties(res));
-                                            });
+                                            dispatch(setSelectedCategoryFilter(cat));
                                         }}
                                         className={`px-3 py-1.5 rounded-full font-bold whitespace-nowrap transition-all ${
                                             selectedCategory === cat
@@ -722,12 +720,8 @@ const SessionModal: React.FC<SessionModalProps> = ({
                                     </button>
                                     <button
                                         onClick={async () => {
-                                            const res = await partyService.reportPartyOrUser({
-                                                roomCode: roomCode || '',
-                                                reason: reportReason,
-                                                details: reportDetails
-                                            });
-                                            dispatch(showToast({ message: res.message, type: res.success ? 'success' : 'error' }));
+                                            // Reporting has no configured backend endpoint yet; do not imply a report was submitted.
+                                            dispatch(showToast({ message: 'Party reporting is not available yet.', type: 'error' }));
                                             setReportModalOpen(false);
                                         }}
                                         className="flex-1 py-2 text-xs font-bold text-white bg-primary hover:bg-red-600 rounded-xl"
