@@ -103,7 +103,7 @@ public final class VibeOnPlaybackService extends MediaSessionService {
             @Override
             public MediaSession.ConnectionResult onConnect(MediaSession session, MediaSession.ControllerInfo controller) {
                 SessionCommands commands = new SessionCommands.Builder().add(nextTrackCommand).build();
-                return new MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                return new MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(commands)
                         .build();
             }
