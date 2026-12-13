@@ -9,6 +9,7 @@ interface Media3Plugin {
     setPlaybackSpeed(options: { speed: number }): Promise<void>;
     getPlaybackState(): Promise<{ isPlaying: boolean; positionMs: number; durationMs: number; playbackState: number; mediaId: string }>;
     addListener(event: 'playbackEnded', listener: () => void): Promise<PluginListenerHandle>;
+    addListener(event: 'nextTrackRequested', listener: (data: { source: string }) => void): Promise<PluginListenerHandle>;
     addListener(event: 'playbackChanged', listener: (data: { isPlaying: boolean }) => void): Promise<PluginListenerHandle>;
     addListener(event: 'playbackIntentChanged', listener: (data: { playWhenReady: boolean; audioFocusLoss: boolean }) => void): Promise<PluginListenerHandle>;
 }
@@ -66,6 +67,10 @@ class NativePlaybackService {
     async getPlaybackState() {
         if (!this.isAvailable) return null;
         return this.invoke(() => Media3.getPlaybackState());
+    }
+    async addNextTrackListener(listener: (data: { source: string }) => void): Promise<PluginListenerHandle | null> {
+        if (!this.isAvailable) return null;
+        return Media3.addListener('nextTrackRequested', listener);
     }
     async addEndedListener(listener: () => void): Promise<PluginListenerHandle | null> {
         if (!this.isAvailable) return null;
