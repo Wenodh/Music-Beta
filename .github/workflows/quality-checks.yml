@@ -65,8 +65,9 @@ jobs:
 
       - name: Pin patched Workbox build-tool dependencies
         run: |
-          npm pkg set 'overrides.workbox-build.glob=^14.0.6'
-          npm pkg set 'overrides.workbox-build.minimatch=^11.0.12'
+          npm pkg delete overrides.workbox-build
+          npm pkg set 'overrides.glob=^14.0.9'
+          npm pkg set 'overrides.minimatch=^11.0.13'
           npm install --package-lock-only --ignore-scripts --no-audit
 
       - name: Apply remaining compatible dependency security updates
@@ -104,6 +105,7 @@ jobs:
             }, null, 2));
           }
           NODE
+          npm audit --audit-level=moderate
 
       - name: Commit safe dependency updates
         run: |
