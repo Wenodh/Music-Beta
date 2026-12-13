@@ -1,5 +1,9 @@
 # Vibe On — Phase 3: Advanced Music Experience Architecture Document
 
+> [!NOTE]
+> **Specification reference:** this document explains the feature's intended architecture or behavior. It is not proof that every described capability is shipped. Check current code and the [Engineering Roadmap](ROADMAP.md) for implementation and validation status.
+
+
 > **Document Status**: Production Architecture & Technical Specification
 > **Target Release**: Vibe On 1.1.0 (Capacitor Android versionCode 7+)
 > **Scope**: Advanced Player, Intelligent Discovery, Smart Playlists, Listening Analytics, Audio Quality & Offline Hardening
