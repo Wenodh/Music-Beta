@@ -80,6 +80,7 @@ const load = () => {
             x && typeof x.timestamp === 'string' && typeof x.message === 'string' &&
             ['log', 'info', 'warn', 'error', 'debug'].includes(x.level)).map((x) => ({
                 ...x,
+                message: stringify(x.message),
                 // Convert previously persisted UTC timestamps to IST on load.
                 timestamp: Number.isNaN(Date.parse(x.timestamp))
                     ? x.timestamp
@@ -87,6 +88,7 @@ const load = () => {
             }));
         prune();
         id = entries.reduce((max, x) => Math.max(max, Number(x.id) || 0), 0) + 1;
+        save();
     } catch { entries = []; }
 };
 
