@@ -73,6 +73,10 @@ To assist developers, we separate features currently implemented in the codebase
 * **Java Development Kit (JDK)**: JDK 21 (required for Capacitor Android builds).
 * **Android Studio**: Installed with SDK platforms and virtual emulators (for Android development).
 
+### TypeScript & Quality Checks
+- Run `npm run typecheck` to type-check application source files with the repository TypeScript project configuration. This is separate from Vite's production build, which transpiles TypeScript but does not perform full type checking.
+- Run `npm run lint` for ESLint checks, `npm test` for unit and integration coverage, and `npm run build` for production assets. GitHub Actions runs these quality gates on pull requests.
+
 ### Calling Reliability Checks
 - Run `npm test` for unit and integration coverage.
 - Run `npm run test:e2e` for desktop Chromium and mobile Chromium-emulation WebRTC negotiation, stats, and ICE-restart coverage.

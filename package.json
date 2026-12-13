@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "test": "vitest run --exclude '**/*.spec.ts'",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit --pretty false"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
