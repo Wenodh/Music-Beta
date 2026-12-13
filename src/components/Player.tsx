@@ -685,25 +685,43 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             }).catch((error) => console.warn('[Player] Media3 listener unavailable:', error));
         };
         register(nativePlaybackService.addPlaybackIntentListener(({ playWhenReady, audioFocusLoss }) => {
-            if (!playWhenReady && audioFocusLoss && isPlayingRef.current) {
-                wasPlayingBeforeAudioFocusLossRef.current = true;
+            if (disposed) return;
+
+            // Media3 can report isPlaying=false while a new item is buffering.
+            // playWhenReady is the user's/system's playback intent and remains true
+            // during that transition, so only this signal may pause Redux playback.
+            if (!playWhenReady) {
+                if (audioFocusLoss && isPlayingRef.current) {
+                    wasPlayingBeforeAudioFocusLossRef.current = true;
+                }
+                if (isPlayingRef.current) {
+                    dispatchPauseWithTrace(audioFocusLoss
+                        ? 'Media3 audio focus lost'
+                        : 'Media3 playback intent paused');
+                }
+                return;
             }
-        }));
-        register(nativePlaybackService.addPlaybackChangedListener(({ isPlaying: nativeIsPlaying }) => {
-            if (disposed || nativeIsPlaying === isPlayingRef.current) return;
-            if (nativeIsPlaying && wasPlayingBeforeAudioFocusLossRef.current) {
+
+            if (wasPlayingBeforeAudioFocusLossRef.current) {
                 wasPlayingBeforeAudioFocusLossRef.current = false;
                 if (isCallActive || incomingCall) {
                     wasPlayingBeforeCallRef.current = true;
-                } else if (currentSongRef.current) {
+                } else if (currentSongRef.current && !isPlayingRef.current) {
                     dispatch(playMusic({ ...currentSongRef.current, forcePlay: true }));
                 }
                 return;
             }
-            if (nativeIsPlaying && currentSongRef.current) {
+
+            if (currentSongRef.current && !isPlayingRef.current) {
                 dispatch(playMusic({ ...currentSongRef.current, forcePlay: true }));
-            } else {
-                dispatchPauseWithTrace('Player pauseMusic dispatch site');
+            }
+        }));
+        register(nativePlaybackService.addPlaybackChangedListener(({ isPlaying: nativeIsPlaying }) => {
+            // isPlaying is an actual-rendering signal, not a pause command. It is
+            // false during BUFFERING/READY transitions even when playWhenReady=true.
+            // Use it only to reconcile a positive start; never pause Redux from it.
+            if (!disposed && nativeIsPlaying && !isPlayingRef.current && currentSongRef.current) {
+                dispatch(playMusic({ ...currentSongRef.current, forcePlay: true }));
             }
         }));
         return () => {
