@@ -26,5 +26,12 @@ jobs:
         run: npm run lint
       - name: Unit tests
         run: npm test
+        env:
+          # Unit tests use mocked Supabase behavior; no live project credentials are needed.
+          VITE_SUPABASE_URL: https://supabase.test.invalid
+          VITE_SUPABASE_ANON_KEY: ci-test-anon-key
       - name: Production build
         run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
