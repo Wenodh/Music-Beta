@@ -3,7 +3,7 @@ export interface Song {
     name: string;
     title?: string;
     duration: string | number;
-    image: string | { url?: string; link?: string; quality: string }[];
+    image: string | { url: string; link?: string; quality: string }[];
     music?: string | { url: string; quality: string }[];
     downloadUrl: string | { url: string; quality: string }[];
     primaryArtists: string;
