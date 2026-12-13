@@ -94,8 +94,12 @@ const musicPlayerSlice = createSlice({
             if (!forcePlay && state.currentSong && state.currentSong.id === id) {
                 state.isPlaying = !state.isPlaying;
             } else {
+                const trackChanged = state.currentSong?.id !== id;
                 state.currentSong = formatSong(songData, state.preferredQuality);
                 state.isPlaying = true;
+                // A new track starts at zero; never carry the previous track's
+                // Redux position into native resume/synchronization logic.
+                if (trackChanged) state.currentTime = 0;
 
                 // Add to recently played
                 state.recentlyPlayed = [
