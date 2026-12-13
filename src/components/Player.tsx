@@ -546,6 +546,28 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         dispatch(prevSongAction());
     }, [dispatch]);
 
+    // Android notification actions are routed through the same Redux queue logic as in-app controls.
+    useEffect(() => {
+        if (!nativePlaybackService.isAvailable) return;
+        let disposed = false;
+        let listener: { remove: () => Promise<void> } | null = null;
+        nativePlaybackService.addNextTrackListener(() => {
+            if (disposed) return;
+            console.info('[PlaybackTrace] Next track requested from Android media notification', {
+                currentSongId: currentSongRef.current?.id,
+            });
+            playNextInQueue(true);
+        }).then((handle) => {
+            if (!handle) return;
+            if (disposed) void handle.remove();
+            else listener = handle;
+        }).catch((error) => console.warn('[Player] Android notification next action unavailable:', error));
+        return () => {
+            disposed = true;
+            if (listener) void listener.remove();
+        };
+    }, [playNextInQueue]);
+
     // Handle Metadata, Recommendations & Theme
     useEffect(() => {
         if (currentSong) {
