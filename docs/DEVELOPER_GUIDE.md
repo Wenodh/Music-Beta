@@ -409,3 +409,10 @@ Vibe On Phase 2 establishes a complete social music experience across profiles, 
 * `uploadSettings` and `fetchSettings` now reject their async thunks when Supabase operations fail. Callers must inspect the thunk result or use `.unwrap()` when a dependent operation must wait for success; do not treat a rejected sync as successful.
 * The `send-push-notification` Supabase Edge Function is intentionally fail-closed and returns HTTP `501 not_implemented` until authenticated sender/recipient authorization, subscription lookup, actual Web Push delivery, and idempotency are implemented. It must not report a notification as delivered when no transport has run. In-app notifications remain the fallback.
 * Download attempts have a bounded 120-second timeout. Timed-out attempts enter the existing bounded retry policy; user cancellation remains distinct from a timeout.
+
+
+## Phase 4 — Runtime observability and storage resilience
+- Diagnostic entries are recursively sanitized before persistence, including nested credential and personal-identifier fields, JWTs, bearer values, and sensitive URL query parameters.
+- Diagnostic history is bounded to 500 entries, seven days, and approximately 250 KB to reduce localStorage pressure. Errors remain available for support; verbose/playback traces remain user-controlled.
+- Downloads consult the browser storage estimate when a response provides a content length and fail early with an actionable message when remaining quota is insufficient. Browsers without estimates continue with IndexedDB quota enforcement.
+- Push delivery remains unavailable until VAPID/FCM credentials, authenticated subscription storage, and provider delivery are configured; the API must not report false delivery success.

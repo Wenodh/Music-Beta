@@ -1,5 +1,5 @@
 import { Song } from '../types/music';
-import { saveSongOffline, getDownloadedSongIds, deleteOfflineSong } from '../utils/db';
+import { saveSongOffline, getDownloadedSongIds, deleteOfflineSong, getDownloadStorageInfo } from '../utils/db';
 import { extractImageUrl } from '../utils/imageUtils';
 
 export type DownloadJobStatus =
@@ -645,8 +645,27 @@ export class DownloadManagerService {
         }
 
         const contentLengthHeader = audioResponse.headers.get('content-length');
-        const totalBytes = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
+        const parsedContentLength = contentLengthHeader ? Number.parseInt(contentLengthHeader, 10) : 0;
+        const totalBytes = Number.isFinite(parsedContentLength) && parsedContentLength > 0 ? parsedContentLength : 0;
         job.totalBytes = totalBytes;
+
+        // Avoid buffering a large file when the browser reports insufficient remaining quota.
+        // Unknown estimates are non-blocking; IndexedDB remains the final quota authority.
+        if (totalBytes > 0 && typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+            try {
+                const storage = await getDownloadStorageInfo();
+                if (typeof storage.quota === 'number' && typeof storage.usage === 'number') {
+                    const availableBytes = Math.max(0, storage.quota - storage.usage);
+                    const safetyReserve = Math.min(10 * 1024 * 1024, Math.max(1024 * 1024, Math.ceil(totalBytes * 0.05)));
+                    if (availableBytes < totalBytes + safetyReserve) {
+                        throw new Error('Not enough device storage for this download. Free up space and try again.');
+                    }
+                }
+            } catch (error) {
+                if (error instanceof Error && error.message.includes('Not enough device storage')) throw error;
+                // Storage estimates are advisory and may be unavailable on some browsers.
+            }
+        }
 
         const reader = audioResponse.body?.getReader();
         const chunks: BlobPart[] = [];

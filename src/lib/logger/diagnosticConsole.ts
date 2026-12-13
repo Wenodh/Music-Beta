@@ -1,4 +1,5 @@
 import { diagnosticSettings } from './diagnosticSettings';
+import { sanitizeDiagnosticValue } from './diagnosticSanitizer';
 import packageJson from '../../../package.json';
 
 const APP_VERSION = packageJson.version;
@@ -8,34 +9,34 @@ export interface LogEntry { id: number; timestamp: string; level: LogLevel; mess
 
 const KEY = 'vibeon:diagnostic-console:v1';
 const LIMIT = 500;
+const MAX_STORAGE_CHARS = 250_000;
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 let entries: LogEntry[] = [];
 let id = 1;
 let installed = false;
 const listeners = new Set<() => void>();
 
-const clean = (value: string) => value
-    .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, '$1[REDACTED]')
-    .replace(/((?:access_token|refresh_token|password|authorization|apikey|api_key)\s*[:=]\s*)["']?[^\s,"'}]+/gi, '$1[REDACTED]')
-    .replace(/([?&](?:token|access_token|api_key|apikey)=)[^&\s]+/gi, '$1[REDACTED]')
-    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[REDACTED_JWT]');
-
 const stringify = (value: unknown): string => {
-    if (value instanceof Error) return value.stack || value.message;
-    if (typeof value === 'string') return value;
-    try {
-        const seen = new WeakSet<object>();
-        return JSON.stringify(value, (_key, item) => {
-            if (item && typeof item === 'object') {
-                if (seen.has(item)) return '[Circular]';
-                seen.add(item);
-            }
-            if (item instanceof Error) return { name: item.name, message: item.message, stack: item.stack };
-            return item;
-        });
-    } catch { return String(value); }
+    const safe = sanitizeDiagnosticValue(value);
+    if (typeof safe === 'string') return safe;
+    try { return JSON.stringify(safe); } catch { return '[Unserializable diagnostic value]'; }
 };
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(entries)); } catch { /* Storage unavailable/full. */ } };
+const prune = () => {
+    const cutoff = Date.now() - MAX_AGE_MS;
+    entries = entries.filter((entry) => {
+        const timestamp = Date.parse(entry.timestamp);
+        return Number.isFinite(timestamp) && timestamp >= cutoff;
+    }).slice(-LIMIT);
+    while (entries.length > 1 && JSON.stringify(entries).length > MAX_STORAGE_CHARS) entries.shift();
+};
+
+const save = () => {
+    try {
+        prune();
+        localStorage.setItem(KEY, JSON.stringify(entries));
+    } catch { /* Storage unavailable/full. */ }
+};
 const emit = () => listeners.forEach((listener) => listener());
 const formatIstTimestamp = (date: Date): string => {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -54,7 +55,7 @@ const formatIstTimestamp = (date: Date): string => {
 };
 
 const append = (level: LogLevel, args: unknown[]) => {
-    const message = clean(`[Vibe On v${APP_VERSION}] ${args.map(stringify).join(' ')}`.slice(0, 5000));
+    const message = `[Vibe On v${APP_VERSION}] ${args.map(stringify).join(' ')}`.slice(0, 5000);
     const settings = diagnosticSettings.get();
     // Always retain errors for support. Other diagnostic collection is user-controlled.
     if (level !== 'error') {
@@ -84,6 +85,7 @@ const load = () => {
                     ? x.timestamp
                     : formatIstTimestamp(new Date(x.timestamp)),
             }));
+        prune();
         id = entries.reduce((max, x) => Math.max(max, Number(x.id) || 0), 0) + 1;
     } catch { entries = []; }
 };
