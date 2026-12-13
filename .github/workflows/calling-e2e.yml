@@ -9,6 +9,10 @@ jobs:
   browser-calling:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Tests use mocked Supabase behavior and must not connect to a real project.
+      VITE_SUPABASE_URL: https://supabase.test.invalid
+      VITE_SUPABASE_ANON_KEY: ci-test-anon-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

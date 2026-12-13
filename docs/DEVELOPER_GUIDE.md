@@ -86,9 +86,12 @@ To assist developers, we separate features currently implemented in the codebase
 2. **Setup Environment Variables**:
    Create a `.env` file in the root repository folder:
    ```env
-   VITE_SUPABASE_URL=your_supabase_url
-   VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
    ```
+   Use the same real Supabase project URL and public anon/publishable key for web and Android builds. These are public client configuration values, not service-role credentials. Never put a service-role key in a Vite variable.
+
+   For Vercel, add both variables to the environments used for deployment. For GitHub Actions, add repository Actions secrets named `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Settings → Secrets and variables → Actions); the Android and production-build workflows read these secrets. The test workflows intentionally use isolated dummy values because their Supabase interactions are mocked. For a local Android APK, make sure the real variables are present in the local build environment before running `npm run build` and `npx cap sync android`. Vite embeds them into `dist`; rebuilding and syncing is required after changing them.
 3. **Run Dev Server**:
    ```bash
    npm run dev
@@ -148,7 +151,7 @@ To enable Google OAuth redirection on Android, you must configure SHA-1 fingerpr
 2. Go to **Authentication > Providers > Google** and ensure Google Auth is active.
 3. Under **Authentication > Settings > Redirect URLs**, register the Android redirect deep link scheme:
    ```text
-   com.wenodh.vibeon://login
+   com.wenodh.vibeon://auth/callback
    ```
 
 #### 4. Native App Deep Link Handling

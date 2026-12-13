@@ -2,22 +2,33 @@ import { createClient } from '@supabase/supabase-js';
 
 /**
  * Supabase client initialization.
- * Variables must be prefixed with VITE_ and added to Vercel/Local environment.
+ *
+ * Vite embeds these public client settings into both the web build and the
+ * Capacitor Android assets. Never silently fall back to a fake project URL:
+ * that creates misleading Realtime transport failures and broken OAuth URLs.
  */
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+const isValidSupabaseUrl = (value: string | undefined): value is string => {
+    if (!value || value.includes('placeholder')) return false;
 
-// Fail-safe placeholders for initialization, but log warnings for debugging
-if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn(
-        'Vibe On: Supabase environment variables are missing.\n' +
-        'Please ensure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set in your environment.'
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.hostname === 'localhost');
+    } catch {
+        return false;
+    }
+};
+
+if (!isValidSupabaseUrl(supabaseUrl) || !supabaseAnonKey || supabaseAnonKey === 'placeholder') {
+    throw new Error(
+        '[Vibe On] Supabase configuration is missing or invalid. ' +
+        'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY before building ' +
+        'the web app or Android package. Check the build environment; do not ' +
+        'use placeholder values.'
     );
 }
 
-export const supabase = createClient(
-    supabaseUrl || 'https://placeholder.supabase.co',
-    supabaseAnonKey || 'placeholder'
-);
+export const isSupabaseConfigured = true;
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
