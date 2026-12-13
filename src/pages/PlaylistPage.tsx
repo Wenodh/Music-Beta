@@ -1,6 +1,7 @@
 import React from 'react';
 import { useParams } from 'react-router-dom';
 import PageTemplate from '../components/PageTemplate';
+import SongsList from '../components/SongsList';
 import { playlistById } from '../constants';
 import { extractImageUrl } from '../utils/imageUtils';
 
@@ -103,14 +104,17 @@ const PlaylistPage: React.FC = () => {
                     </div>
                 </div>
 
-                <PageTemplate
-                    id={id || ''}
-                    type="playlist"
-                    songs={playlist.songs || []}
-                    title={playlist.name || 'Playlist'}
-                    image={playlist.songs?.[0]?.image}
-                    showFavoritesOnly={false}
-                />
+                <PageTemplate title={playlist.name || 'Playlist'}>
+                    <div className="space-y-2">
+                        {(playlist.songs || []).map((song) => (
+                            <SongsList
+                                key={song.id}
+                                {...song}
+                                artists={song.primaryArtists || song.artist || ''}
+                            />
+                        ))}
+                    </div>
+                </PageTemplate>
             </div>
         );
     }
