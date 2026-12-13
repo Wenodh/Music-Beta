@@ -4,9 +4,9 @@
 > **Legacy reference — not canonical.** This older beginner-friendly guide overlaps with and may lag behind [the canonical Developer Guide](docs/DEVELOPER_GUIDE.md). Use it for historical context only; update the canonical guide and [documentation index](docs/README.md) when changing current instructions.
 
 
-> **Document Status**: Production Reference
+> **Document Status**: Legacy historical snapshot — not a production reference
 > **Target Audience**: New developers, contributors, AI coding agents, and technical leads
-> **Application Version**: 1.0.2 (Android versionCode: 6)
+> **Application Version**: Historical snapshot; see `package.json` and `android/app/build.gradle` for current version metadata
 > **Source Verification Date**: November 2025
 
 ---
