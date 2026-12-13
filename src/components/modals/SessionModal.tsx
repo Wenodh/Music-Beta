@@ -9,7 +9,7 @@ import {
 } from 'react-icons/io5';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
-import { startSession, joinSession, leaveSession, setParticipants, setPublicParties, setSelectedCategoryFilter } from '../../features/session/sessionSlice';
+import { startSession, joinSession, leaveSession, setParticipants, setSelectedCategoryFilter } from '../../features/session/sessionSlice';
 import { showToast } from '../../features/ui/uiSlice';
 import { SessionChat } from '../session/SessionChat';
 
