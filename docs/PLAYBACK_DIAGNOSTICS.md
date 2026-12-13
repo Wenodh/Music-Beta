@@ -42,3 +42,20 @@ The Media3 session exposes a **Next** media-button preference as a custom sessio
 - Next follows the current Redux queue, shuffle, and manual-skip behavior rather than maintaining a second native queue.
 - This requires the Capacitor WebView/plugin to be alive so the Redux queue can handle the request. A process-death-safe native queue is not part of this change.
 - Validate on a physical Android device: start playback with at least two queued songs, collapse the app, tap Next in the media notification, and confirm the next queued song starts and the title/artwork update. Repeat with shuffle enabled and at the end of the queue.
+
+## Diagnosing Android pause and track-position transitions
+
+The native bridge forwards Media3's `playWhenReady` change reason with every playback-intent event. The diagnostic trace records both the numeric reason and its readable name:
+
+| Reason | Meaning |
+| --- | --- |
+| `user-request` | A controller/user explicitly changed playback intent. |
+| `audio-focus-loss` | Android audio focus was lost. |
+| `audio-becoming-noisy` | An output route became noisy (for example, headset disconnect). |
+| `remote` | Playback intent changed through a remote controller. |
+| `end-of-media-item` | Media3 changed intent at the end of an item. |
+| `unknown` | A reason code not mapped by this app version. |
+
+When a new song is selected, Redux resets `currentTime` to zero in the same reducer transition. Native position polling and source-resolution callbacks must still verify the active media ID before publishing a position, because asynchronous native reads can finish after a queue transition.
+
+For a reported pause, compare `changeReasonName` with the Redux pause-dispatch trace. A `user-request` is not proof of a notification tap specifically; it can originate from any Media3 controller.
