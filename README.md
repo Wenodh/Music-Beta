@@ -67,7 +67,7 @@ Android and web playback are not yet feature-identical. See [Android media test 
 
 ### Requirements
 
-- Node.js version compatible with the repository's `engines` / lockfile
+- Node.js 22 or newer (matches `package.json` and CI)
 - npm
 - Android Studio + JDK 21 only when building the Android app
 
@@ -104,6 +104,7 @@ Start with the [documentation index](./docs/README.md).
 | [Developer Guide](./docs/DEVELOPER_GUIDE.md) | Setup, architecture, workflows and troubleshooting |
 | [User Guide](./docs/USER_GUIDE.md) | Product usage |
 | [Roadmap](./docs/ROADMAP.md) | Current implementation status and next milestones |
+| [Android build guide](./android/BUILD_INSTRUCTIONS.md) | JDK/SDK requirements and debug/release build steps |
 | [Android media matrix](./docs/ANDROID_MEDIA_TEST_MATRIX.md) | Physical-device playback and calling validation |
 | [Playback diagnostics](./docs/PLAYBACK_DIAGNOSTICS.md) | Collecting useful diagnostics |
 | [Privacy policy draft](./docs/PRIVACY_POLICY_DRAFT.md) | Draft privacy disclosures; not a legal approval |
