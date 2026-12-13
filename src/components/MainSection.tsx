@@ -346,8 +346,8 @@ const MainSection: React.FC = () => {
                                     <div className="p-3 bg-primary/20 text-primary rounded-2xl group-hover:scale-110 transition-transform"><IoGameControllerOutline size={28} /></div>
                                     <div className="min-w-0">
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-primary">New Mini Games</span>
-                                        <h3 className="text-lg sm:text-xl font-black text-white">Vibe Arcade</h3>
-                                        <p className="text-xs text-gray-400">Play music-synced retro games while listening to your favorite songs</p>
+                                        <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">Vibe Arcade</h3>
+                                        <p className="text-xs text-slate-600 dark:text-gray-300">Play music-synced retro games while listening to your favorite songs</p>
                                     </div>
                                 </div>
                                 <button className="px-4 py-2 bg-primary hover:bg-red-600 text-white font-bold rounded-xl text-xs transition-all shadow-md shrink-0">Play</button>
