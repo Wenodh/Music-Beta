@@ -1,8 +1,31 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import axios from 'axios';
 import { MusicApiService, PRIMARY_API_BASE } from './musicApiService';
+import { normalizeAppError } from './errorHandlingService';
 
 vi.mock('axios');
+
+describe('Application error normalization', () => {
+    it('classifies cancellation without presenting it as a failure', () => {
+        expect(normalizeAppError({ name: 'CanceledError', code: 'ERR_CANCELED' })).toMatchObject({
+            category: 'cancelled', retryable: false,
+        });
+    });
+
+    it('marks rate limits and server failures as retryable', () => {
+        expect(normalizeAppError({ response: { status: 429 } })).toMatchObject({
+            category: 'rate_limited', retryable: true, status: 429,
+        });
+        expect(normalizeAppError({ response: { status: 503 } })).toMatchObject({
+            category: 'server', retryable: true, status: 503,
+        });
+    });
+
+    it('does not expose raw server messages or request payloads', () => {
+        expect(normalizeAppError({ message: 'Bearer secret-token', response: { status: 500 } }).message)
+            .toBe('The service is temporarily unavailable');
+    });
+});
 
 describe('MusicApiService Comprehensive Resilience Tests (Sprint 1.2)', () => {
     let service: MusicApiService;
