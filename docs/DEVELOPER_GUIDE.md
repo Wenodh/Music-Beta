@@ -77,6 +77,12 @@ To assist developers, we separate features currently implemented in the codebase
 - Run `npm run typecheck` to type-check application source files with the repository TypeScript project configuration. This is separate from Vite's production build, which transpiles TypeScript but does not perform full type checking.
 - Run `npm run lint` for ESLint checks, `npm test` for unit and integration coverage, and `npm run build` for production assets. GitHub Actions runs these quality gates on pull requests.
 
+### Runtime Error Handling & API Contracts
+- `musicApiService` validates known music response envelopes and entity/collection shapes before caching; malformed provider payloads are rejected so error pages are not cached as successful content.
+- `errorHandlingService` normalizes cancellation, network, rate-limit, client, and server failures and reports safe metadata without logging raw request/response bodies.
+- Lazy chunk recovery is limited to one reload per minute; repeated chunk failures surface through the React error boundary instead of causing an infinite reload loop.
+- Redux serializability checks remain enabled; only Redux Persist lifecycle actions are excluded.
+
 ### Calling Reliability Checks
 - Run `npm test` for unit and integration coverage.
 - Run `npm run test:e2e` for desktop Chromium and mobile Chromium-emulation WebRTC negotiation, stats, and ICE-restart coverage.
