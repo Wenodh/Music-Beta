@@ -54,6 +54,11 @@ public final class VibeOnPlaybackPlugin extends Plugin {
         }
     }
 
+    private String currentMediaId() {
+        if (controller == null || controller.getCurrentMediaItem() == null) return "";
+        return controller.getCurrentMediaItem().mediaId;
+    }
+
     private void connectController() {
         if (controllerFuture != null) return;
         SessionToken token = new SessionToken(getContext(),
@@ -64,10 +69,15 @@ public final class VibeOnPlaybackPlugin extends Plugin {
                 controller = controllerFuture.get();
                 playerListener = new Player.Listener() {
                     @Override public void onPlaybackStateChanged(int state) {
-                        if (state == Player.STATE_ENDED) notifyListeners("playbackEnded", new JSObject());
+                        if (state == Player.STATE_ENDED) {
+                            JSObject ended = new JSObject();
+                            ended.put("mediaId", currentMediaId());
+                            notifyListeners("playbackEnded", ended);
+                        }
                     }
                     @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
                         JSObject intent = new JSObject();
+                        intent.put("mediaId", currentMediaId());
                         intent.put("playWhenReady", playWhenReady);
                         intent.put("audioFocusLoss", reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS);
                         intent.put("changeReason", reason);
@@ -77,6 +87,7 @@ public final class VibeOnPlaybackPlugin extends Plugin {
 
                     @Override public void onIsPlayingChanged(boolean isPlaying) {
                         JSObject state = new JSObject();
+                        state.put("mediaId", currentMediaId());
                         state.put("isPlaying", isPlaying);
                         notifyListeners("playbackChanged", state);
                     }
