@@ -7,6 +7,10 @@ import SongPreviewCard from './SongPreviewCard';
 import { useAppSelector } from '../../hooks/redux';
 import { AnimatePresence } from 'framer-motion';
 
+// Shared marker geometry avoids allocating hundreds of identical GPU buffers.
+const songMarkerGeometry = new THREE.CircleGeometry(0.5, 24);
+const songPulseGeometry = new THREE.CircleGeometry(0.55, 24);
+
 interface SongPointProps {
     song: Song;
     position: [number, number, number];
@@ -81,11 +85,12 @@ const SongPoint: React.FC<SongPointProps> = ({ song, position, onSelect, isSelec
             {isNear && songImage ? (
                 <Suspense fallback={
                     <mesh
+                        geometry={songMarkerGeometry}
+                        dispose={null}
                         onPointerOver={() => setHovered(true)}
                         onPointerOut={() => setHovered(false)}
                         onClick={handleSelect}
                     >
-                        <circleGeometry args={[0.5, 32]} />
                         <meshBasicMaterial color="#222" transparent opacity={0.5} />
                     </mesh>
                 }>
@@ -98,11 +103,12 @@ const SongPoint: React.FC<SongPointProps> = ({ song, position, onSelect, isSelec
                 </Suspense>
             ) : (
                 <mesh
+                    geometry={songMarkerGeometry}
+                    dispose={null}
                     onPointerOver={() => setHovered(true)}
                     onPointerOut={() => setHovered(false)}
                     onClick={handleSelect}
                 >
-                    <circleGeometry args={[0.4, 16]} />
                     <meshBasicMaterial
                         color={isTrending ? accentColor : "#444"}
                         transparent
@@ -112,8 +118,7 @@ const SongPoint: React.FC<SongPointProps> = ({ song, position, onSelect, isSelec
             )}
 
             {(isSelected || isTrending) && (
-                <mesh ref={pulseRef} position={[0, 0, -0.01]}>
-                    <circleGeometry args={[isSelected ? 0.55 : 0.45, 32]} />
+                <mesh ref={pulseRef} geometry={songPulseGeometry} dispose={null} position={[0, 0, -0.01]}>
                     <meshBasicMaterial
                         color={accentColor}
                         transparent
@@ -155,11 +160,12 @@ const SongImageMesh: React.FC<{
 
     return (
         <mesh
+            geometry={songMarkerGeometry}
+            dispose={null}
             onPointerOver={onPointerOver}
             onPointerOut={onPointerOut}
             onClick={onClick}
         >
-            <circleGeometry args={[0.5, 32]} />
             <meshBasicMaterial map={texture} side={THREE.DoubleSide} transparent />
         </mesh>
     );
@@ -264,6 +270,10 @@ const CameraController: React.FC<{ targetPosition: [number, number, number] | nu
     const isMoving = useRef(false);
     const isMobile = viewport.width < 5;
     const defaultZ = isMobile ? 22 : 15;
+    const targetVec = useMemo(() => new THREE.Vector3(), []);
+    const cameraTarget = useMemo(() => new THREE.Vector3(), []);
+    const targetCenter = useMemo(() => new THREE.Vector3(0, 0, 0), []);
+    const defaultCameraPosition = useMemo(() => new THREE.Vector3(), []);
 
     useEffect(() => {
         isMoving.current = true;
@@ -279,21 +289,19 @@ const CameraController: React.FC<{ targetPosition: [number, number, number] | nu
 
         if (targetPosition && isMoving.current) {
             const [x, y, z] = targetPosition;
-            const targetVec = new THREE.Vector3(x, y, z);
+            targetVec.set(x, y, z);
 
-            // Calculate a point slightly outside the globe for the camera
-            const cameraTarget = targetVec.clone().normalize().multiplyScalar(10);
+            // Reuse vectors in the render loop to avoid per-frame allocations.
+            cameraTarget.copy(targetVec).normalize().multiplyScalar(10);
 
             camera.position.lerp(cameraTarget, 0.1);
             controls.target.lerp(targetVec, 0.1);
             controls.update();
         } else if (!targetPosition && isMoving.current) {
             // Smoothly return to center and default zoom if no selection
-            const targetCenter = new THREE.Vector3(0, 0, 0);
-            const targetCameraPos = new THREE.Vector3(0, 0, defaultZ);
-
+            defaultCameraPosition.set(0, 0, defaultZ);
             controls.target.lerp(targetCenter, 0.1);
-            camera.position.lerp(targetCameraPos, 0.1);
+            camera.position.lerp(defaultCameraPosition, 0.1);
             controls.update();
         }
     });
