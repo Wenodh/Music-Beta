@@ -262,8 +262,12 @@ const musicPlayerSlice = createSlice({
             const next = getNextSong(state.currentSong, state.songs, state.shuffle, state.repeatMode, isManual);
 
             if (next) {
+                const trackChanged = state.currentSong?.id !== next.id;
                 state.currentSong = formatSong(next, state.preferredQuality);
                 state.isPlaying = true;
+                // Notification/queue Next uses this reducer too; never carry the
+                // previous track's position into the newly selected media item.
+                if (trackChanged) state.currentTime = 0;
                 state.recentlyPlayed = [
                     state.currentSong,
                     ...state.recentlyPlayed.filter((s) => s.id !== state.currentSong?.id),
@@ -277,8 +281,10 @@ const musicPlayerSlice = createSlice({
             const prev = getPrevSong(state.currentSong, state.songs, state.shuffle);
 
             if (prev) {
+                const trackChanged = state.currentSong?.id !== prev.id;
                 state.currentSong = formatSong(prev, state.preferredQuality);
                 state.isPlaying = true;
+                if (trackChanged) state.currentTime = 0;
                 state.recentlyPlayed = [
                     state.currentSong,
                     ...state.recentlyPlayed.filter((s) => s.id !== state.currentSong?.id),
