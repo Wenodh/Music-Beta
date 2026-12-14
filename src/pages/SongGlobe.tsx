@@ -22,9 +22,14 @@ const SongGlobe: React.FC = () => {
     const { language } = useAppSelector((state) => state.language);
     const { recentlyPlayed } = useAppSelector((state) => state.musicPlayer);
     const [activeCategory, setActiveCategory] = useState(language);
+    const [isTrendingMode, setIsTrendingMode] = useState(true);
     const [apiSongs, setApiSongs] = useState<Song[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
+
+    useEffect(() => {
+        if (isTrendingMode) setActiveCategory(language);
+    }, [language, isTrendingMode]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -117,10 +122,18 @@ const SongGlobe: React.FC = () => {
                         <button
                             key={cat}
                             type="button"
-                            aria-pressed={(cat === 'Trending' && activeCategory === language) || activeCategory === cat}
-                            onClick={() => setActiveCategory(cat === 'Trending' ? language : cat)}
+                            aria-pressed={cat === 'Trending' ? isTrendingMode : !isTrendingMode && activeCategory === cat}
+                            onClick={() => {
+                                if (cat === 'Trending') {
+                                    setIsTrendingMode(true);
+                                    setActiveCategory(language);
+                                } else {
+                                    setIsTrendingMode(false);
+                                    setActiveCategory(cat);
+                                }
+                            }}
                             className={`px-3 py-1 rounded-full border text-[10px] sm:text-xs font-medium transition-all duration-300 backdrop-blur-md ${
-                                (cat === 'Trending' && activeCategory === language) || activeCategory === cat
+                                (cat === 'Trending' && isTrendingMode) || (!isTrendingMode && activeCategory === cat)
                                 ? 'bg-primary border-primary text-black'
                                 : 'bg-black/20 border-white/10 text-white/60 hover:bg-black/40'
                             }`}
