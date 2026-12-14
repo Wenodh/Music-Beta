@@ -82,7 +82,6 @@ const SongGlobe: React.FC = () => {
                     || response?.data?.results
                     || response?.data?.data?.songs
                     || response?.data?.songs
-                    || response?.results
                     || [];
                 const validSongs = Array.isArray(results)
                     ? results.filter((song: Song) => song?.id)
