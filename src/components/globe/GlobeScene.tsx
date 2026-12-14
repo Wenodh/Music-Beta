@@ -208,7 +208,14 @@ const Globe: React.FC<{ songs: Song[], selectedSongId: string | null, onSelect: 
         });
     }, [visibleSongs]);
 
+    const handleAccessibleSelect = (song: Song, position: [number, number, number]) => {
+        const worldPosition = new THREE.Vector3(...position);
+        if (groupRef.current) groupRef.current.localToWorld(worldPosition);
+        onSelect(song, [worldPosition.x, worldPosition.y, worldPosition.z]);
+    };
+
     return (
+        <>
         <group ref={groupRef}>
             {/* The Globe itself */}
             <mesh>
@@ -258,6 +265,23 @@ const Globe: React.FC<{ songs: Song[], selectedSongId: string | null, onSelect: 
                 />
             ))}
         </group>
+        <Html fullscreen>
+            <div className="sr-only focus-within:not-sr-only pointer-events-none">
+                <div role="group" aria-label="Keyboard-accessible song markers" className="pointer-events-auto absolute bottom-24 left-3 z-30 flex max-h-32 max-w-[92vw] flex-wrap gap-1 overflow-y-auto rounded-xl border border-white/10 bg-black/90 p-2 text-white shadow-xl">
+                    {songPositions.slice(0, 24).map(({ song, position }) => (
+                        <button
+                            key={song.id}
+                            type="button"
+                            onClick={() => handleAccessibleSelect(song, position)}
+                            className="rounded-lg bg-white/10 px-2 py-1 text-left text-[11px] hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                            {song.name || song.title || 'Untitled song'} — {song.primaryArtists || 'Unknown artist'}
+                        </button>
+                    ))}
+                </div>
+            </div>
+        </Html>
+        </>
     );
 };
 
