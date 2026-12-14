@@ -22,6 +22,20 @@ import com.google.common.util.concurrent.ListenableFuture;
 @CapacitorPlugin(name = "VibeOnPlayback")
 public final class VibeOnPlaybackPlugin extends Plugin {
     private MediaController controller;
+    // Tracks playback changes initiated through this Capacitor bridge.
+    // Media3 uses the same USER_REQUEST reason for app and notification actions.
+    private final java.util.ArrayDeque<Boolean> pendingAppPlaybackIntents = new java.util.ArrayDeque<>();
+
+    private synchronized void recordAppPlaybackIntent(MediaController player, boolean shouldPlay) {
+        if (player.getPlayWhenReady() != shouldPlay) pendingAppPlaybackIntents.addLast(shouldPlay);
+    }
+
+    private synchronized boolean consumeAppPlaybackIntent(boolean playWhenReady) {
+        Boolean expected = pendingAppPlaybackIntents.peekFirst();
+        if (expected == null || expected != playWhenReady) return false;
+        pendingAppPlaybackIntents.removeFirst();
+        return true;
+    }
     private ListenableFuture<MediaController> controllerFuture;
     private Player.Listener playerListener;
     private static volatile VibeOnPlaybackPlugin activePlugin;
@@ -76,6 +90,8 @@ public final class VibeOnPlaybackPlugin extends Plugin {
                         }
                     }
                     @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                        // Suppress app-command acknowledgements; only external session actions reach React.
+                        if (consumeAppPlaybackIntent(playWhenReady)) return;
                         JSObject intent = new JSObject();
                         intent.put("mediaId", currentMediaId());
                         intent.put("playWhenReady", playWhenReady);
@@ -146,10 +162,12 @@ public final class VibeOnPlaybackPlugin extends Plugin {
 
     @PluginMethod public void play(PluginCall call) {
         MediaController p = requireController(call); if (p == null) return;
+        recordAppPlaybackIntent(p, true);
         p.play(); call.resolve();
     }
     @PluginMethod public void pause(PluginCall call) {
         MediaController p = requireController(call); if (p == null) return;
+        recordAppPlaybackIntent(p, false);
         p.pause(); call.resolve();
     }
     @PluginMethod public void seekTo(PluginCall call) {
