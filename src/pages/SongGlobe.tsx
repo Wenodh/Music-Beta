@@ -61,10 +61,6 @@ const SongGlobe: React.FC = () => {
                 const validSongs = Array.isArray(results) ? results.filter((song: Song) => song?.id) : [];
                 collected.push(...validSongs);
                 setApiSongs(current => mergeSongs(current, validSongs));
-                globeSongCache.set(cacheKey, {
-                    songs: mergeSongs(globeSongCache.get(cacheKey)?.songs || [], validSongs),
-                    expiresAt: Date.now() + CACHE_TTL_MS
-                });
             } catch (error: any) {
                 if (error?.name !== 'AbortError' && error?.code !== 'ERR_CANCELED' && isActive) {
                     console.warn(`Globe ${query.toLowerCase()} search failed:`, error);
@@ -72,10 +68,10 @@ const SongGlobe: React.FC = () => {
             } finally {
                 completed += 1;
                 if (isActive && completed === queries.length) {
-                    const cachedSongs = globeSongCache.get(cacheKey)?.songs || collected;
-                    if (cachedSongs.length) {
+                    const discoveredSongs = mergeSongs([], collected);
+                    if (discoveredSongs.length) {
                         globeSongCache.set(cacheKey, {
-                            songs: mergeSongs([], cachedSongs),
+                            songs: discoveredSongs,
                             expiresAt: Date.now() + CACHE_TTL_MS
                         });
                     } else {
