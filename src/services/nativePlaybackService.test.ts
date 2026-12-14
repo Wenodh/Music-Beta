@@ -11,7 +11,7 @@ vi.mock('@capacitor/core', () => ({
     registerPlugin: () => ({ addListener }),
 }));
 
-import { nativePlaybackService } from './nativePlaybackService';
+import { nativePlaybackService, isCurrentNativeTrackEvent } from './nativePlaybackService';
 
 describe('nativePlaybackService availability', () => {
     beforeEach(() => {
@@ -64,5 +64,19 @@ describe('nativePlaybackService notification controls', () => {
         const result = await nativePlaybackService.addNextTrackListener(vi.fn());
         expect(result).toBeNull();
         expect(addListener).not.toHaveBeenCalled();
+    });
+});
+
+
+describe('native playback event identity', () => {
+    it('accepts events only for the currently selected track', () => {
+        expect(isCurrentNativeTrackEvent('song-1', 'song-1')).toBe(true);
+        expect(isCurrentNativeTrackEvent('song-1', 'song-2')).toBe(false);
+    });
+
+    it('rejects events without a valid media identity', () => {
+        expect(isCurrentNativeTrackEvent('', 'song-1')).toBe(false);
+        expect(isCurrentNativeTrackEvent(undefined, 'song-1')).toBe(false);
+        expect(isCurrentNativeTrackEvent('song-1', null)).toBe(false);
     });
 });
