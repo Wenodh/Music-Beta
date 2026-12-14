@@ -1015,8 +1015,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                             position,
                             isPlaying: nativeState.isPlaying,
                         });
-                        if (isPlayingRef.current) await nativePlaybackService.play();
-                        else await nativePlaybackService.pause();
+                        await nativePlaybackService.syncPlaybackIntent(isPlayingRef.current);
                         return;
                     }
 
@@ -1040,7 +1039,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                         if (pendingRecovery?.songId === targetSongId) pendingStreamRecoveryRef.current = null;
                     }
                     if (currentSongRef.current?.id !== targetSongId) return;
-                    return isPlayingRef.current ? nativePlaybackService.play() : nativePlaybackService.pause();
+                    return nativePlaybackService.syncPlaybackIntent(isPlayingRef.current);
                 })().catch((error) => {
                     console.warn('[Player] Media3 could not load the selected track:', error);
                     dispatchPauseWithTrace('Player pauseMusic dispatch site');
@@ -1221,7 +1220,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
     useEffect(() => {
         if (nativePlaybackService.isAvailable) {
-            (isPlaying ? nativePlaybackService.play() : nativePlaybackService.pause())
+            nativePlaybackService.syncPlaybackIntent(isPlaying)
                 .catch((error) => console.warn('[Player] Media3 playback state update failed:', error));
             return;
         }
