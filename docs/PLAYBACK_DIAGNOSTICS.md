@@ -59,3 +59,10 @@ The native bridge forwards Media3's `playWhenReady` change reason with every pla
 When a new song is selected, Redux resets `currentTime` to zero in the same reducer transition. Native position polling and source-resolution callbacks must still verify the active media ID before publishing a position, because asynchronous native reads can finish after a queue transition.
 
 For a reported pause, compare `changeReasonName` with the Redux pause-dispatch trace. A `user-request` is not proof of a notification tap specifically; it can originate from any Media3 controller.
+
+
+## Rejecting stale native events after a track switch
+
+The `VibeOnPlayback` bridge includes the active Media3 `mediaId` in `playbackIntentChanged`, `playbackChanged` and `playbackEnded` events. `Player` compares that ID with the currently selected Redux song before acting on an event. Empty IDs and events for a previous track are ignored. This is important when users skip quickly or when a delayed native callback arrives during a queue transition: an old `STATE_ENDED` event must not advance the new song, and an old pause/play intent must not overwrite its state.
+
+The bridge event identity check is covered by `nativePlaybackService.test.ts`. Physical-device validation is still required for lock-screen and headset events under rapid track changes.
