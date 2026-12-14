@@ -40,6 +40,7 @@ These documents describe individual product areas. They are design/behavior refe
 - [Offline and downloads](offline-and-downloads.md)
 - [Queue management](queue-management.md)
 - [Recommendation engine](recommendation-engine.md)
+- [Song Globe](song-globe.md)
 
 ## 🔐 Policy and operations
 
