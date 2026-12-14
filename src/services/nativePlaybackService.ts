@@ -80,7 +80,7 @@ class NativePlaybackService {
         if (!this.isAvailable) return null;
         return Media3.addListener('playbackChanged', listener);
     }
-    async addPlaybackIntentListener(listener: (data: { playWhenReady: boolean; audioFocusLoss: boolean }) => void): Promise<PluginListenerHandle | null> {
+    async addPlaybackIntentListener(listener: (data: { playWhenReady: boolean; audioFocusLoss: boolean; changeReason: number; changeReasonName: string }) => void): Promise<PluginListenerHandle | null> {
         if (!this.isAvailable) return null;
         return Media3.addListener('playbackIntentChanged', listener);
     }
