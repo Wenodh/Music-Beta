@@ -39,6 +39,7 @@ import {
     removePendingMessageDeliveryLocal,
     removePendingMessageDeliveriesForFriendLocal,
     recordPendingMessageAttemptLocal,
+    blockPendingMessageDeliveryLocal,
     isUserBlockedLocal,
     isMessageReplayOrDuplicateLocal,
     Friend,
@@ -389,7 +390,15 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
             }
             return sent;
         } catch (error) {
-            console.error('[DirectComms] Encrypted message delivery failed:', error);
+            const reason = error instanceof Error ? error.message : String(error);
+            if (reason.includes('Verify this contact identity fingerprint')) {
+                // Identity verification is a user action, not a transient transport
+                // failure. Park this delivery until the fingerprint is confirmed.
+                await blockPendingMessageDeliveryLocal(msg.id, reason);
+                console.info('[DirectComms] Delivery paused pending contact identity verification:', friendId);
+            } else {
+                console.error('[DirectComms] Encrypted message delivery failed:', error);
+            }
             return false;
         }
     }, [dispatch, sendToUser]);
@@ -1504,6 +1513,22 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 return;
             }
 
+            const peerRecord = await e2eeService.getStoredPeerKeyRecord(friendId);
+            if (peerKey && peerRecord?.verificationStatus !== 'verified') {
+                // Do not initiate redundant key exchange or schedule transport retries
+                // when the only blocker is explicit fingerprint confirmation.
+                await blockPendingMessageDeliveryLocal(
+                    msg.id,
+                    'Verify this contact identity fingerprint before sending encrypted messages'
+                );
+                dispatch(showToast({
+                    message: 'Message safely queued. Verify this contact’s identity fingerprint to send it.',
+                    type: 'info',
+                }));
+                window.dispatchEvent(new Event('vibeon:outbox-changed'));
+                return;
+            }
+
             const pending = pendingEncryptedMessagesRef.current.get(friendId) || [];
             if (!pending.some((queuedMessage) => queuedMessage.id === msg.id)) pending.push(msg);
             pendingEncryptedMessagesRef.current.set(friendId, pending);
@@ -1563,7 +1588,9 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
             for (const [friendId, records] of grouped) {
                 if (userIdRef.current !== userId) return;
                 const storedMessages = await getDirectMessagesLocal(friendId);
-                const recordIds = new Set(records.map((record) => record.messageId));
+                const activeRecords = records.filter((record) => !record.blocked);
+                if (activeRecords.length === 0) continue;
+                const recordIds = new Set(activeRecords.map((record) => record.messageId));
                 const queuedMessages = storedMessages.filter((message) => recordIds.has(message.id));
                 if (queuedMessages.length === 0) continue;
 
@@ -1572,14 +1599,14 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 if (peerKey) {
                     for (const message of queuedMessages) {
                         if (userIdRef.current !== userId) return;
-                        const record = records.find((item) => item.messageId === message.id);
+                        const record = activeRecords.find((item) => item.messageId === message.id);
                         if (record && record.nextAttemptAt > Date.now()) continue;
                         await sendEncryptedDirectMessage(friendId, message);
                     }
                     continue;
                 }
 
-                if (records.every((record) => record.nextAttemptAt > Date.now())) continue;
+                if (activeRecords.every((record) => record.nextAttemptAt > Date.now())) continue;
                 const identity = await e2eeService.getOrCreateLocalIdentity();
                 if (userIdRef.current !== userId) return;
                 const requestId = queuedMessages[0].id;
@@ -1615,7 +1642,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 window.dispatchEvent(new Event('vibeon:outbox-changed'));
             } else {
                 try {
-                    const remaining = await getPendingMessageDeliveriesLocal(userId);
+                    const remaining = (await getPendingMessageDeliveriesLocal(userId)).filter((item) => !item.blocked);
                     if (remaining.length > 0) {
                         const nextAttemptAt = Math.min(...remaining.map((item) => item.nextAttemptAt));
                         const delay = Math.max(1_000, nextAttemptAt - Date.now());
