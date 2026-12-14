@@ -153,3 +153,17 @@ sequenceDiagram
 4. Keep migrations paired with rollback guidance where appropriate.
 5. Keep secrets out of source, logs, screenshots and documentation.
 6. Update this roadmap whenever implementation status changes.
+
+## 🔧 Playback and messaging reliability follow-up — 14 Dec 2026
+
+<kbd>Implementation: committed to PR #148</kbd> <kbd>CI: running for current head</kbd>
+
+- [x] Reset Redux playback position when `nextSong` or `prevSong` selects a different track. Repeat-one on automatic track completion preserves the current position semantics.
+- [x] Add reducer regression tests for Next, Previous and repeat-one position behavior.
+- [x] Treat an E2EE fingerprint-verification failure as a user-action blocker, not a transient transport error.
+- [x] Persist blocked outbox state so the retry scheduler does not poll or resend messages while the peer identity remains unverified.
+- [x] Resume blocked deliveries after the user explicitly confirms the peer fingerprint in Friends.
+- [ ] Confirm Quality Checks, Calling Reliability E2E and Android build pass for the latest PR head.
+- [ ] Validate queue position reset and fingerprint-gated delivery on physical Android devices / two separate accounts.
+
+**Security boundary:** fingerprint verification remains mandatory. No plaintext fallback, automatic trust, or key replacement was introduced. A blocked message remains locally queued until explicit verification or user deletion.
