@@ -37,7 +37,7 @@ import { decodeHtmlEntities } from '../utils/decodeHtml';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { nativeMediaSession } from '../services/nativeMediaSessionService';
-import { nativePlaybackService } from '../services/nativePlaybackService';
+import { nativePlaybackService, isCurrentNativeTrackEvent } from '../services/nativePlaybackService';
 import { setRecommendations, setQueueOpen } from '../features/musicplayer/musicPlayerSlice';
 import { getOfflineSong } from '../utils/db';
 import Visualizer from './Visualizer';
@@ -709,8 +709,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 else listeners.push(handle);
             }).catch((error) => console.warn('[Player] Media3 listener unavailable:', error));
         };
-        register(nativePlaybackService.addPlaybackIntentListener(({ playWhenReady, audioFocusLoss, changeReason, changeReasonName }) => {
-            if (disposed) return;
+        register(nativePlaybackService.addPlaybackIntentListener(({ mediaId, playWhenReady, audioFocusLoss, changeReason, changeReasonName }) => {
+            if (disposed || !isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
             console.info('[PlaybackTrace] Media3 playback intent changed', {
                 songId: currentSongRef.current?.id,
                 playWhenReady,
@@ -748,7 +748,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 dispatch(playMusic({ ...currentSongRef.current, forcePlay: true }));
             }
         }));
-        register(nativePlaybackService.addPlaybackChangedListener(({ isPlaying: nativeIsPlaying }) => {
+        register(nativePlaybackService.addPlaybackChangedListener(({ mediaId, isPlaying: nativeIsPlaying }) => {
+            if (disposed || !isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
             // isPlaying is an actual-rendering signal, not a pause command. It is
             // false during BUFFERING/READY transitions even when playWhenReady=true.
             // Use it only to reconcile a positive start; never pause Redux from it.
@@ -1267,7 +1268,10 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         void syncPosition();
         const timer = window.setInterval(() => { void syncPosition(); }, 500);
         let endedHandle: { remove: () => Promise<void> } | null = null;
-        nativePlaybackService.addEndedListener(() => {
+        nativePlaybackService.addEndedListener(({ mediaId }) => {
+            // A delayed STATE_ENDED callback from the previous item must not
+            // advance or pause the newly selected Redux track.
+            if (!isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
             if (sleepTimerMode === 'endOfTrack') {
                 dispatchPauseWithTrace('Player pauseMusic dispatch site');
                 dispatch(setSleepTimer(null));
