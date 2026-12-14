@@ -711,6 +711,10 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         };
         register(nativePlaybackService.addPlaybackIntentListener(({ mediaId, playWhenReady, audioFocusLoss, changeReason, changeReasonName }) => {
             if (disposed || !isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
+            // Ignore acknowledgements of app-issued commands. A differing native
+            // intent (for example, a notification/headset action) still flows to Redux.
+            if (nativePlaybackService.isExpectedPlaybackIntent(playWhenReady)) return;
+
             console.info('[PlaybackTrace] Media3 playback intent changed', {
                 songId: currentSongRef.current?.id,
                 playWhenReady,
