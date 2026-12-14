@@ -39,6 +39,7 @@ import {
     saveFriendLocal,
     deleteDirectMessageLocal,
     clearDirectMessagesForFriendLocal,
+    unblockPendingMessageDeliveriesForFriendLocal,
 } from '../../utils/friendsDb';
 import { setFriendsList } from '../../features/friends/friendsSlice';
 import type { StoredCryptoKey } from '../../utils/friendsDb';
@@ -134,6 +135,7 @@ export const FriendsModal: React.FC = () => {
             const updated = await e2eeService.getStoredPeerKeyRecord(activeFriendId);
             setActivePeerKeyRecord(updated || null);
             setPeerFingerprintInput('');
+            await unblockPendingMessageDeliveriesForFriendLocal(activeFriendId);
             window.dispatchEvent(new Event('vibeon:outbox-changed'));
             dispatch(showToast({ message: 'Contact identity fingerprint verified.' }));
         } catch (error) {
