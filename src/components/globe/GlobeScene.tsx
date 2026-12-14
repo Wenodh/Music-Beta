@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, Suspense, useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, PerspectiveCamera, Float, Stars, Html, Preload, useTexture } from '@react-three/drei';
+import { OrbitControls, PerspectiveCamera, Stars, Html, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { Song } from '../../types/music';
 import SongPreviewCard from './SongPreviewCard';
