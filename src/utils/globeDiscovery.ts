@@ -55,9 +55,7 @@ export const buildGlobeQueries = (filters: GlobeDiscoveryFilters): string[] => {
     const search = filters.search.trim();
     const selectedRegion = GLOBE_REGIONS.find(item => item.value === filters.region);
     const context = [
-        search || (!filters.region && !filters.country && !filters.genre
-            ? (filters.isTrendingMode ? filters.category : filters.category)
-            : ''),
+        search || (!filters.region && !filters.country && !filters.genre ? filters.category : ''),
         filters.country,
         selectedRegion?.query || '',
         filters.genre,
