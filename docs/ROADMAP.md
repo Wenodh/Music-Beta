@@ -76,6 +76,9 @@ flowchart TD
 - [x] Select native playback only when the Android Capacitor plugin is registered.
 - [x] Keep web/PWA playback on the HTML media backend.
 - [x] Improve native bridge retries and chunked Blob-to-base64 transfer.
+- [x] Include Media3 `mediaId` in native playback intent, rendering and ended events.
+- [x] Ignore stale native events when their media ID does not match the active Redux song.
+- [x] Add regression tests for matching, stale and missing native media IDs.
 - [x] Defer PWA worker activation while playback or calls are active.
 - [ ] Verify lock-screen controls and background playback on physical Android devices.
 - [ ] Verify audio focus interruption/recovery and headset disconnect behavior.
@@ -156,7 +159,7 @@ sequenceDiagram
 
 ## 🔧 Playback and messaging reliability follow-up — 14 Dec 2026
 
-<kbd>Implementation: committed to PR #148</kbd> <kbd>CI: running for current head</kbd>
+<kbd>Implementation: committed to PR #148</kbd> <kbd>CI: earlier reliability checks passed; latest native-event changes pending</kbd>
 
 - [x] Reset Redux playback position when `nextSong` or `prevSong` selects a different track. Repeat-one on automatic track completion preserves the current position semantics.
 - [x] Add reducer regression tests for Next, Previous and repeat-one position behavior.
@@ -167,3 +170,18 @@ sequenceDiagram
 - [ ] Validate queue position reset and fingerprint-gated delivery on physical Android devices / two separate accounts.
 
 **Security boundary:** fingerprint verification remains mandatory. No plaintext fallback, automatic trust, or key replacement was introduced. A blocked message remains locally queued until explicit verification or user deletion.
+
+
+## 📱 Native playback lifecycle hardening — 14 Dec 2026
+
+<kbd>Code: committed to PR #148</kbd> <kbd>CI: pending latest head</kbd> <kbd>Physical device: pending</kbd>
+
+- [x] Add the active Media3 `mediaId` to playback-intent, actual-rendering and track-ended bridge events.
+- [x] Guard Redux reconciliation and queue advancement against stale or empty native media IDs.
+- [x] Add unit coverage for matching, mismatched and missing media identities.
+- [x] Extend the Android test matrix with rapid-skip/stale-event and Activity/WebView recreation scenarios.
+- [ ] Confirm Android Gradle build, TypeScript checks, unit tests and Calling Reliability E2E on the latest PR head.
+- [ ] Validate rapid skips with notification/headset controls on physical Android hardware.
+- [ ] Validate minimize/reopen and process-death behavior on supported devices; do not promise force-stop recovery.
+
+**Design boundary:** Media3 remains the process-independent playback owner. This change hardens the bridge event contract; it does not introduce a second native queue or claim recovery after Android force-stop.
