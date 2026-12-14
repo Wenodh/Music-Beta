@@ -20,6 +20,9 @@ Run these checks on physical devices before releasing a playback/calling reliabi
 | Toggle speaker/earpiece during a call | Audio routes to selected device; music focus is not abandoned | |
 | Temporarily disable network during a stream | Useful error/recovery behavior; no infinite retry loop | |
 | Play a downloaded song in airplane mode | Offline audio plays from local storage | |
+| Reopen after Activity/WebView recreation while Media3 is playing | Reuse the same native media item and position; do not reset ExoPlayer | |
+| Rapidly skip tracks while lock-screen events are arriving | Events from the previous media ID must not pause, resume, or advance the new track | |
+| Reopen after Android process death | Confirm documented behavior; do not claim recovery unless native session and app state are restored | |
 | Force-stop the app | Document that active WebView playback/calls end; no false promise of recovery | |
 
 ## Native Android playback backend
