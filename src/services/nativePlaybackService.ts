@@ -8,13 +8,19 @@ interface Media3Plugin {
     setVolume(options: { volume: number }): Promise<void>;
     setPlaybackSpeed(options: { speed: number }): Promise<void>;
     getPlaybackState(): Promise<{ isPlaying: boolean; positionMs: number; durationMs: number; playbackState: number; mediaId: string }>;
-    addListener(event: 'playbackEnded', listener: () => void): Promise<PluginListenerHandle>;
+    addListener(event: 'playbackEnded', listener: (data: { mediaId: string }) => void): Promise<PluginListenerHandle>;
     addListener(event: 'nextTrackRequested', listener: (data: { source: string }) => void): Promise<PluginListenerHandle>;
-    addListener(event: 'playbackChanged', listener: (data: { isPlaying: boolean }) => void): Promise<PluginListenerHandle>;
-    addListener(event: 'playbackIntentChanged', listener: (data: { playWhenReady: boolean; audioFocusLoss: boolean; changeReason: number; changeReasonName: string }) => void): Promise<PluginListenerHandle>;
+    addListener(event: 'playbackChanged', listener: (data: { mediaId: string; isPlaying: boolean }) => void): Promise<PluginListenerHandle>;
+    addListener(event: 'playbackIntentChanged', listener: (data: { mediaId: string; playWhenReady: boolean; audioFocusLoss: boolean; changeReason: number; changeReasonName: string }) => void): Promise<PluginListenerHandle>;
 }
 
 const Media3 = registerPlugin<Media3Plugin>('VibeOnPlayback');
+
+/** Reject native callbacks from a previous media item after a queue transition. */
+export const isCurrentNativeTrackEvent = (
+    eventMediaId: string | null | undefined,
+    currentSongId: string | null | undefined,
+): boolean => Boolean(eventMediaId && currentSongId && eventMediaId === currentSongId);
 
 class NativePlaybackService {
     /** Native Media3 is enabled only when the Android bridge is actually registered. */
@@ -72,15 +78,15 @@ class NativePlaybackService {
         if (!this.isAvailable) return null;
         return Media3.addListener('nextTrackRequested', listener);
     }
-    async addEndedListener(listener: () => void): Promise<PluginListenerHandle | null> {
+    async addEndedListener(listener: (data: { mediaId: string }) => void): Promise<PluginListenerHandle | null> {
         if (!this.isAvailable) return null;
         return Media3.addListener('playbackEnded', listener);
     }
-    async addPlaybackChangedListener(listener: (data: { isPlaying: boolean }) => void): Promise<PluginListenerHandle | null> {
+    async addPlaybackChangedListener(listener: (data: { mediaId: string; isPlaying: boolean }) => void): Promise<PluginListenerHandle | null> {
         if (!this.isAvailable) return null;
         return Media3.addListener('playbackChanged', listener);
     }
-    async addPlaybackIntentListener(listener: (data: { playWhenReady: boolean; audioFocusLoss: boolean; changeReason: number; changeReasonName: string }) => void): Promise<PluginListenerHandle | null> {
+    async addPlaybackIntentListener(listener: (data: { mediaId: string; playWhenReady: boolean; audioFocusLoss: boolean; changeReason: number; changeReasonName: string }) => void): Promise<PluginListenerHandle | null> {
         if (!this.isAvailable) return null;
         return Media3.addListener('playbackIntentChanged', listener);
     }
