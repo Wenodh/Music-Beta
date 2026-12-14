@@ -181,7 +181,7 @@ const Globe: React.FC<{ songs: Song[], selectedSongId: string | null, onSelect: 
     const songPositions = useMemo(() => {
         return visibleSongs.map((song, i) => {
             // Fibonacci Sphere algorithm for even distribution
-            const phi = Math.acos(1 - 2 * (i + 0.5) / songs.length);
+            const phi = Math.acos(1 - 2 * (i + 0.5) / visibleSongs.length);
             const theta = Math.PI * (1 + Math.sqrt(5)) * (i + 0.5);
 
             const radius = 5;
