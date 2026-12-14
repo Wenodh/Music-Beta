@@ -18,9 +18,10 @@ interface SongPointProps {
     isSelected: boolean;
     isTrending?: boolean;
     accentColor: string;
+    reducedMotion: boolean;
 }
 
-const SongPoint: React.FC<SongPointProps> = ({ song, position, onSelect, isSelected, isTrending, accentColor }) => {
+const SongPoint: React.FC<SongPointProps> = ({ song, position, onSelect, isSelected, isTrending, accentColor, reducedMotion }) => {
     const groupRef = useRef<THREE.Group>(null);
     const pulseRef = useRef<THREE.Mesh>(null);
     const [hovered, setHovered] = useState(false);
@@ -52,16 +53,16 @@ const SongPoint: React.FC<SongPointProps> = ({ song, position, onSelect, isSelec
             const near = dist < 21 || isSelected || hovered;
             if (near !== isNear) setIsNear(near);
 
-            const targetScale = isSelected ? 1.3 + Math.sin(t * 3) * 0.05 : hovered ? 1.2 : 1;
+            const targetScale = isSelected ? 1.3 + (reducedMotion ? 0 : Math.sin(t * 3) * 0.05) : hovered ? 1.2 : 1;
             targetScaleRef.setScalar(targetScale);
             groupRef.current.scale.lerp(targetScaleRef, 0.1);
         }
 
         if (pulseRef.current && (isSelected || isTrending)) {
-            const s = isSelected ? 1 : 0.8 + Math.sin(t * 2) * 0.2;
+            const s = isSelected || reducedMotion ? 1 : 0.8 + Math.sin(t * 2) * 0.2;
             pulseRef.current.scale.set(s, s, s);
             if (pulseRef.current.material instanceof THREE.MeshBasicMaterial) {
-                pulseRef.current.material.opacity = isSelected ? 0.6 : 0.2 + Math.sin(t * 2) * 0.1;
+                pulseRef.current.material.opacity = isSelected ? 0.6 : reducedMotion ? 0.2 : 0.2 + Math.sin(t * 2) * 0.1;
             }
         }
     });
@@ -175,11 +176,19 @@ const Globe: React.FC<{ songs: Song[], selectedSongId: string | null, onSelect: 
     const groupRef = useRef<THREE.Group>(null);
     const { theme } = useAppSelector(state => state.ui);
     const { viewport } = useThree();
+    const [reducedMotion, setReducedMotion] = useState(false);
+    useEffect(() => {
+        const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const updatePreference = () => setReducedMotion(mediaQuery.matches);
+        updatePreference();
+        mediaQuery.addEventListener('change', updatePreference);
+        return () => mediaQuery.removeEventListener('change', updatePreference);
+    }, []);
     const markerLimit = viewport.width < 5 ? 120 : 220;
     const visibleSongs = useMemo(() => songs.slice(0, markerLimit), [songs, markerLimit]);
 
     useFrame((_, delta) => {
-        if (groupRef.current && !selectedSongId) {
+        if (groupRef.current && !selectedSongId && !reducedMotion) {
             groupRef.current.rotation.y += delta * 0.06;
         }
     });
@@ -245,6 +254,7 @@ const Globe: React.FC<{ songs: Song[], selectedSongId: string | null, onSelect: 
                     isSelected={selectedSongId === song.id}
                     isTrending={(song as any).globeType === 'trending' || (song as any).globeType === 'recent'}
                     accentColor={theme.accentColor}
+                    reducedMotion={reducedMotion}
                 />
             ))}
         </group>
