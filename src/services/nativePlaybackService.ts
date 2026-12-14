@@ -23,6 +23,10 @@ export const isCurrentNativeTrackEvent = (
 ): boolean => Boolean(eventMediaId && currentSongId && eventMediaId === currentSongId);
 
 class NativePlaybackService {
+    private desiredPlaybackIntent: boolean | null = null;
+    private playbackIntentRevision = 0;
+    private playbackIntentQueue: Promise<void> = Promise.resolve();
+
     /** Native Media3 is enabled only when the Android bridge is actually registered. */
     get isAvailable(): boolean {
         return Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('VibeOnPlayback');
@@ -43,6 +47,7 @@ class NativePlaybackService {
 
     async setMediaItem(options: { uri: string; title: string; artist: string; mediaId: string; artworkUri?: string }) {
         if (!this.isAvailable) return;
+        this.playbackIntentRevision += 1;
         if (options.uri.startsWith('blob:')) {
             const blob = await fetch(options.uri).then((response) => response.blob());
             const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -59,8 +64,23 @@ class NativePlaybackService {
         await this.invoke(() => Media3.setMediaItem(options));
     }
 
-    async play() { if (this.isAvailable) await this.invoke(() => Media3.play()); }
-    async pause() { if (this.isAvailable) await this.invoke(() => Media3.pause()); }
+    async syncPlaybackIntent(shouldPlay: boolean) {
+        if (!this.isAvailable) return;
+        this.desiredPlaybackIntent = shouldPlay;
+        const revision = ++this.playbackIntentRevision;
+        this.playbackIntentQueue = this.playbackIntentQueue.catch(() => undefined).then(async () => {
+            if (revision !== this.playbackIntentRevision || this.desiredPlaybackIntent !== shouldPlay) return;
+            await this.invoke(() => shouldPlay ? Media3.play() : Media3.pause());
+        });
+        return this.playbackIntentQueue;
+    }
+
+    isExpectedPlaybackIntent(playWhenReady: boolean) {
+        return this.desiredPlaybackIntent === playWhenReady;
+    }
+
+    async play() { await this.syncPlaybackIntent(true); }
+    async pause() { await this.syncPlaybackIntent(false); }
     async seekTo(seconds: number) {
         if (this.isAvailable) await this.invoke(() => Media3.seekTo({ positionMs: Math.max(0, seconds) * 1000 }));
     }
