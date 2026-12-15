@@ -111,7 +111,7 @@ public final class VibeOnPlaybackService extends MediaSessionService {
             @Override
             public ListenableFuture<SessionResult> onCustomCommand(MediaSession session, MediaSession.ControllerInfo controller, SessionCommand customCommand, Bundle args) {
                 if (COMMAND_NEXT_TRACK.equals(customCommand.customAction)) {
-                    VibeOnPlaybackPlugin.dispatchNextTrackRequest();
+                    if (player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)) player.seekToNextMediaItem();
                     return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
                 }
                 return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED));
@@ -120,7 +120,7 @@ public final class VibeOnPlaybackService extends MediaSessionService {
 
         nextButton = new CommandButton.Builder(CommandButton.ICON_NEXT)
                 .setDisplayName("Next")
-                .setSessionCommand(nextTrackCommand)
+                .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
                 .setCustomIconResId(android.R.drawable.ic_media_next)
                 .setSlots(new int[] { CommandButton.SLOT_FORWARD })
                 .build();
