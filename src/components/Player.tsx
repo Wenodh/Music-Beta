@@ -546,6 +546,59 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         dispatch(prevSongAction());
     }, [dispatch]);
 
+    // Media3 owns Android's queue so automatic transitions continue while the
+    // WebView is suspended by the OS.
+    const nativeQueueSignatureRef = useRef('');
+    const buildNativeQueue = useCallback(() => {
+        const queueSongs = currentSong && !songs.some((song) => song.id === currentSong.id) ? [currentSong, ...songs] : songs;
+        return queueSongs.map((song) => {
+            const resolve = (value: Song['music'] | Song['downloadUrl']): string => {
+                if (typeof value === 'string') return value.trim();
+                if (!Array.isArray(value)) return '';
+                return (value.find((item) => item?.quality === preferredQuality && item.url?.trim())
+                    || value.find((item) => item?.url?.trim()))?.url?.trim() || '';
+            };
+            const uri = resolve(song.music) || resolve(song.downloadUrl);
+            const artworkUri = typeof song.image === 'string' ? song.image : song.image?.[song.image.length - 1]?.url;
+            return uri ? { uri, mediaId: song.id, title: song.name || 'Vibe On', artist: song.primaryArtists || '', artworkUri } : null;
+        }).filter((item): item is NonNullable<typeof item> => Boolean(item));
+    }, [currentSong, songs, preferredQuality]);
+
+    useEffect(() => {
+        if (!nativePlaybackService.isAvailable || !currentSong) return;
+        const items = buildNativeQueue();
+        if (!items.some((item) => item.mediaId === currentSong.id)) return;
+        const signature = JSON.stringify({ ids: items.map((item) => item.mediaId), repeatMode, shuffle, currentId: currentSong.id });
+        if (signature === nativeQueueSignatureRef.current) return;
+        let cancelled = false;
+        void (async () => {
+            const state = await nativePlaybackService.getPlaybackState();
+            if (cancelled || !state || state.mediaId !== currentSong.id) return;
+            await nativePlaybackService.setQueue({ items, repeatMode, shuffle });
+            if (!cancelled) nativeQueueSignatureRef.current = signature;
+        })().catch((error) => console.warn('[Player] Could not synchronize Android queue:', error));
+        return () => { cancelled = true; };
+    }, [buildNativeQueue, currentSong?.id, repeatMode, shuffle]);
+
+    useEffect(() => {
+        if (!nativePlaybackService.isAvailable) return;
+        let disposed = false;
+        let listener: { remove: () => Promise<void> } | null = null;
+        nativePlaybackService.addMediaItemTransitionListener(({ mediaId }) => {
+            if (disposed || !mediaId || mediaId === currentSongRef.current?.id) return;
+            const next = songs.find((song) => song.id === mediaId);
+            if (next) {
+                console.info('[PlaybackTrace] Native Media3 queue advanced', { from: currentSongRef.current?.id, to: mediaId });
+                dispatch(playMusic({ ...next, forcePlay: true }));
+            }
+        }).then((handle) => {
+            if (!handle) return;
+            if (disposed) void handle.remove();
+            else listener = handle;
+        }).catch((error) => console.warn('[Player] Native queue transition listener unavailable:', error));
+        return () => { disposed = true; if (listener) void listener.remove(); };
+    }, [dispatch, songs]);
+
     // Android notification actions are routed through the same Redux queue logic as in-app controls.
     useEffect(() => {
         if (!nativePlaybackService.isAvailable) return;
@@ -1031,6 +1084,13 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                         artworkUri: typeof targetSong?.image === 'string' ? targetSong.image : undefined,
                     });
                     if (currentSongRef.current?.id !== targetSongId) return;
+                    const nativeItems = buildNativeQueue();
+                    if (nativeItems.some((item) => item.mediaId === targetSongId)) {
+                        await nativePlaybackService.setQueue({ items: nativeItems, repeatMode, shuffle });
+                        nativeQueueSignatureRef.current = JSON.stringify({
+                            ids: nativeItems.map((item) => item.mediaId), repeatMode, shuffle, currentId: targetSongId,
+                        });
+                    }
                     lastNativeSourceRef.current = { songId: targetSongId || '', url: songUrl };
                     const pendingRecovery = pendingStreamRecoveryRef.current;
                     const resumeAt = pendingRecovery?.songId === targetSongId
@@ -1146,7 +1206,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             console.warn('[Player] Could not resolve the current audio source:', error);
             dispatchPauseWithTrace('Player pauseMusic dispatch site');
         });
-    }, [currentSong?.id, currentSong?.music, currentSong?.downloadUrl, preferredQuality, activeBuffer, getSongUrl, prepareAudioForSource, revokeAudioBlob, dispatch]);
+    }, [currentSong?.id, currentSong?.music, currentSong?.downloadUrl, preferredQuality, activeBuffer, getSongUrl, prepareAudioForSource, revokeAudioBlob, dispatch, buildNativeQueue, repeatMode, shuffle]);
 
     // Recover an expired or failed online stream using fresh provider song details.
     useEffect(() => {
