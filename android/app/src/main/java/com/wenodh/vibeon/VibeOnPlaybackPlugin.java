@@ -5,6 +5,10 @@ import android.util.Base64;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
@@ -82,6 +86,12 @@ public final class VibeOnPlaybackPlugin extends Plugin {
             try {
                 controller = controllerFuture.get();
                 playerListener = new Player.Listener() {
+                    @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+                        JSObject transition = new JSObject();
+                        transition.put("mediaId", mediaItem == null ? "" : mediaItem.mediaId);
+                        transition.put("reason", reason);
+                        notifyListeners("mediaItemTransition", transition);
+                    }
                     @Override public void onPlaybackStateChanged(int state) {
                         if (state == Player.STATE_ENDED) {
                             JSObject ended = new JSObject();
@@ -158,6 +168,58 @@ public final class VibeOnPlaybackPlugin extends Plugin {
         player.setMediaItem(item);
         player.prepare();
         call.resolve();
+    }
+
+    @PluginMethod
+    public void setQueue(PluginCall call) {
+        MediaController player = requireController(call);
+        if (player == null) return;
+        try {
+            JSONArray input = call.getArray("items");
+            if (input == null || input.length() == 0) {
+                call.reject("Native queue must contain at least one playable item");
+                return;
+            }
+            String activeId = player.getCurrentMediaItem() == null ? "" : player.getCurrentMediaItem().mediaId;
+            MediaItem activeItem = player.getCurrentMediaItem();
+            long activePosition = player.getCurrentPosition();
+            List<MediaItem> items = new ArrayList<>();
+            int activeIndex = -1;
+            for (int i = 0; i < input.length(); i++) {
+                JSONObject entry = input.getJSONObject(i);
+                String mediaId = entry.optString("mediaId", "");
+                String uri = entry.optString("uri", "");
+                if (mediaId.isEmpty() || uri.isEmpty()) continue;
+                MediaMetadata metadata = new MediaMetadata.Builder()
+                        .setTitle(entry.optString("title", "Vibe On"))
+                        .setArtist(entry.optString("artist", ""))
+                        .setArtworkUri(entry.optString("artworkUri", "").isEmpty() ? null : Uri.parse(entry.optString("artworkUri")))
+                        .build();
+                MediaItem item = mediaId.equals(activeId) && activeItem != null
+                        ? activeItem
+                        : new MediaItem.Builder().setMediaId(mediaId).setUri(Uri.parse(uri)).setMediaMetadata(metadata).build();
+                if (mediaId.equals(activeId)) activeIndex = items.size();
+                items.add(item);
+            }
+            if (items.isEmpty()) {
+                call.reject("Native queue contains no valid media URLs");
+                return;
+            }
+            if (activeIndex < 0 && activeItem != null) {
+                items.add(0, activeItem);
+                activeIndex = 0;
+            }
+            if (activeIndex < 0) activeIndex = 0;
+            String repeatMode = call.getString("repeatMode", "none");
+            player.setRepeatMode("one".equals(repeatMode) ? Player.REPEAT_MODE_ONE
+                    : ("all".equals(repeatMode) ? Player.REPEAT_MODE_ALL : Player.REPEAT_MODE_OFF));
+            player.setShuffleModeEnabled(call.getBoolean("shuffle", false));
+            player.setMediaItems(items, activeIndex, activeItem == null ? 0 : activePosition);
+            player.prepare();
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Unable to update native playback queue", error);
+        }
     }
 
     @PluginMethod public void play(PluginCall call) {
