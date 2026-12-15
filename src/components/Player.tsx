@@ -588,6 +588,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             if (disposed || !mediaId || mediaId === currentSongRef.current?.id) return;
             const next = songs.find((song) => song.id === mediaId);
             if (next) {
+                const nativeItem = buildNativeQueue().find((item) => item.mediaId === mediaId);
+                if (nativeItem) lastNativeSourceRef.current = { songId: mediaId, url: nativeItem.uri };
                 console.info('[PlaybackTrace] Native Media3 queue advanced', { from: currentSongRef.current?.id, to: mediaId });
                 dispatch(playMusic({ ...next, forcePlay: true }));
             }
@@ -597,7 +599,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             else listener = handle;
         }).catch((error) => console.warn('[Player] Native queue transition listener unavailable:', error));
         return () => { disposed = true; if (listener) void listener.remove(); };
-    }, [dispatch, songs]);
+    }, [buildNativeQueue, dispatch, songs]);
 
     // Android notification actions are routed through the same Redux queue logic as in-app controls.
     useEffect(() => {
