@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin, PluginListenerHandle } from '@capacitor/core
 
 interface Media3Plugin {
     setMediaItem(options: { uri?: string; base64?: string; title: string; artist: string; mediaId: string; artworkUri?: string }): Promise<void>;
+    setQueue(options: { items: Array<{ uri: string; mediaId: string; title: string; artist: string; artworkUri?: string }>; repeatMode: 'none' | 'all' | 'one'; shuffle: boolean }): Promise<void>;
     play(): Promise<void>;
     pause(): Promise<void>;
     seekTo(options: { positionMs: number }): Promise<void>;
@@ -9,6 +10,7 @@ interface Media3Plugin {
     setPlaybackSpeed(options: { speed: number }): Promise<void>;
     getPlaybackState(): Promise<{ isPlaying: boolean; positionMs: number; durationMs: number; playbackState: number; mediaId: string }>;
     addListener(event: 'playbackEnded', listener: (data: { mediaId: string }) => void): Promise<PluginListenerHandle>;
+    addListener(event: 'mediaItemTransition', listener: (data: { mediaId: string; reason: number }) => void): Promise<PluginListenerHandle>;
     addListener(event: 'nextTrackRequested', listener: (data: { source: string }) => void): Promise<PluginListenerHandle>;
     addListener(event: 'playbackChanged', listener: (data: { mediaId: string; isPlaying: boolean }) => void): Promise<PluginListenerHandle>;
     addListener(event: 'playbackIntentChanged', listener: (data: { mediaId: string; playWhenReady: boolean; audioFocusLoss: boolean; changeReason: number; changeReasonName: string }) => void): Promise<PluginListenerHandle>;
@@ -79,6 +81,14 @@ class NativePlaybackService {
         return this.desiredPlaybackIntent === playWhenReady;
     }
 
+    async setQueue(options: { items: Array<{ uri: string; mediaId: string; title: string; artist: string; artworkUri?: string }>; repeatMode: 'none' | 'all' | 'one'; shuffle: boolean }) {
+        if (!this.isAvailable || options.items.length === 0) return;
+        await this.invoke(() => Media3.setQueue(options));
+    }
+    async addMediaItemTransitionListener(listener: (data: { mediaId: string; reason: number }) => void): Promise<PluginListenerHandle | null> {
+        if (!this.isAvailable) return null;
+        return Media3.addListener('mediaItemTransition', listener);
+    }
     async play() { await this.syncPlaybackIntent(true); }
     async pause() { await this.syncPlaybackIntent(false); }
     async seekTo(seconds: number) {
