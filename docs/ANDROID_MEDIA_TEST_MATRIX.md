@@ -10,7 +10,10 @@ Run these checks on physical devices before releasing a playback/calling reliabi
 
 | Scenario | Expected result | Record |
 |---|---|---|
-| Start music, lock screen for 10 minutes | Playback continues; media notification and controls remain available | Device / Android version / result |
+| Start a playlist, lock screen and let the current song finish | Native Media3 queue automatically starts the next track without reopening the app; notification stays current | Device / Android version / result |
+| Minimize app and let a song finish | Next track starts while the app is backgrounded | |
+| Use notification/headset Next and Previous | Native queue changes tracks without requiring the WebView to run | |
+| Enable Shuffle and Repeat One / Repeat All | Native queue follows the selected repeat/shuffle mode | |
 | Switch between 3 apps while music plays | Playback continues without restarting the track | |
 | Open Vibe On in a second browser tab (web) | Only one tab plays audio | Browser / result |
 | Receive a cellular call while music plays | Music pauses or ducks according to Android focus; no stuck silent-playing UI | |
@@ -34,7 +37,16 @@ Android app playback is now routed through AndroidX Media3:
 - HLS playback is enabled. Offline IndexedDB Blob tracks are transferred to an app-cache file before ExoPlayer loads them.
 - Web builds continue to use the existing dual HTMLAudio/Web Audio engine.
 
-**Known native parity work still outstanding:** Web Audio equalizer, software volume boost, live waveform visualizer, gapless preloading/crossfade, and queue-aware next/previous actions in the Android media notification have not yet been ported to Media3. Native queue advancement is coordinated by the React app while its process is alive. Treat this as an engine migration in progress, not full feature parity.
+**Native queue behavior:** Media3 owns the Android playback queue and performs automatic next-track transitions while the app is locked or minimized. Notification/headset queue navigation and repeat/shuffle are handled natively; React/Redux is reconciled from native track transitions when the WebView is active. This background auto-next behavior has been reported working by the app owner on a physical device. Continue running the full matrix across Android versions and OEM battery policies before a broad release.
+
+**Known native parity work still outstanding:** Web Audio equalizer, software volume boost, live waveform visualizer, and gapless preloading/crossfade are not yet at web-engine parity. Do not imply these capabilities are implemented natively.
+
+## Release candidate
+
+- App version: **1.0.8**
+- Android `versionCode`: **12**
+- Application ID: `com.wenodh.vibeon`
+- Install and test the exact signed AAB/APK candidate generated for the release tag; record its commit SHA with the evidence.
 
 ## Device coverage
 
