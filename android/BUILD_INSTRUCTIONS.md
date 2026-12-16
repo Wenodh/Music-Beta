@@ -11,7 +11,7 @@ This guide covers a clean local Android build for Vibe On. The Android app uses 
 - **Gradle:** use the checked-in wrapper (Gradle 8.14.3); do not install or invoke a separate system Gradle.
 - **Android SDK environment:** configure `ANDROID_HOME` (or Android Studio's SDK path) and ensure platform-tools are on `PATH`.
 
-The current release candidate is **Vibe On 1.0.8 (versionCode 12)**. The application ID is `com.wenodh.vibeon`; min SDK is 24, compile SDK is 36 and target SDK is 36. Gradle reads `versionName` directly from the root `package.json`; increment `versionCode` in `android/app/build.gradle` for every Play Console upload. Never reuse a previously submitted version code.
+The current release candidate is **Vibe On 1.0.8 (versionCode 12)**. The application ID is `com.wenodh.vibeon`; min SDK is 24, compile SDK is 36 and target SDK is 36. Both `versionName` and Android `versionCode` are read from the root `package.json` (`version` and `androidVersionCode`). Update those two fields together for a release; the Gradle file consumes them automatically. Never reuse a previously submitted version code. Never reuse a previously submitted version code.
 
 ## 🚀 Fresh checkout → Debug APK
 
