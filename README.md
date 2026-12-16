@@ -8,6 +8,8 @@
 ![React](https://img.shields.io/badge/React-UI-149ECA?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?logo=typescript&logoColor=white) ![Capacitor](https://img.shields.io/badge/Capacitor-Android-119EFF?logo=capacitor&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-auth%20%26%20sync-3ECF8E?logo=supabase&logoColor=white)
 
 > [!NOTE]
+> Current app release candidate: **1.0.8** · Android `versionCode`: **12** · Application ID: `com.wenodh.vibeon`.
+>
 > This README describes the repository's current architecture at a high level. Feature availability can differ between web and Android; consult the implementation status and platform matrix in the documentation before assuming parity.
 
 ## ✨ What is Vibe On?
@@ -105,6 +107,7 @@ Start with the [documentation index](./docs/README.md).
 | [User Guide](./docs/USER_GUIDE.md) | Product usage |
 | [Roadmap](./docs/ROADMAP.md) | Current implementation status and next milestones |
 | [Android build guide](./android/BUILD_INSTRUCTIONS.md) | JDK/SDK requirements and debug/release build steps |
+| [Google Play deployment](./docs/GOOGLE_PLAY_DEPLOYMENT.md) | Versioning, upload signing, AAB generation and Play Console checklist |
 | [Android media matrix](./docs/ANDROID_MEDIA_TEST_MATRIX.md) | Physical-device playback and calling validation |
 | [Playback diagnostics](./docs/PLAYBACK_DIAGNOSTICS.md) | Collecting useful diagnostics |
 | [Privacy policy draft](./docs/PRIVACY_POLICY_DRAFT.md) | Draft privacy disclosures; not a legal approval |
