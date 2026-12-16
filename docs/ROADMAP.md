@@ -210,6 +210,6 @@ sequenceDiagram
 - Native Media3 queue now owns background automatic track transitions; the app owner confirmed the lock/minimize auto-next scenario works.
 - Native notification/headset queue navigation and repeat/shuffle are implemented; continue the complete physical-device matrix before broad release.
 - Android candidate version is `1.0.8` / `versionCode 12`.
-- `versionName` is read from `package.json`; `versionCode` remains the Android Play submission counter in `android/app/build.gradle`.
+- `versionName` and `versionCode` are both read from `package.json` (`version` and `androidVersionCode`); the About screen displays the same values.
 - Android CI now builds debug artifacts for PRs/main and signed APK/AAB artifacts only for matching version tags or explicitly requested manual release runs.
 - Play Console upload remains a deliberate manual approval step; no automatic store publication is configured.
