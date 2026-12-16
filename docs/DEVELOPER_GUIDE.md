@@ -120,7 +120,7 @@ To assist developers, we separate features currently implemented in the codebase
 - Run the Android build workflow to compile the Capacitor foreground-call service and notification action bridge; validate lock-screen behavior on a physical Android device or emulator before release.
 
 ### Android build reference
-- Current Android release candidate: **1.0.8 (versionCode 12)**. Gradle reads the user-visible version from root `package.json`; increment `versionCode` in `android/app/build.gradle` for every Play submission.
+- Current Android release candidate: **1.0.8 (versionCode 12)**. Gradle and the About screen read `version` and `androidVersionCode` from root `package.json`; update both fields together for every Play submission.
 - Follow the [Android Build Guide](../android/BUILD_INSTRUCTIONS.md) for the checked-in Gradle wrapper, JDK 21, SDK 36, debug APK and signed release bundle commands. PR/main builds produce debug APKs; version tags (`vX.Y.Z`) produce signed release APK/AAB artifacts when the required GitHub Actions signing secrets are configured.
 - The Android app currently targets SDK 36 with min SDK 24. A successful build is not a substitute for the physical-device scenarios in the [Android Media Test Matrix](ANDROID_MEDIA_TEST_MATRIX.md).
 
