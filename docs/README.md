@@ -23,6 +23,7 @@ Welcome! This index points to the maintained documentation and explains which do
 | [Phase 4 Architecture](phase-4-architecture.md) | Social listening architecture specification |
 | [Phase 4 Testing](phase-4-testing.md) | Historical validation matrix; device and CI status may have changed |
 | [Android Build Guide](../android/BUILD_INSTRUCTIONS.md) | Current Node/JDK/SDK requirements and debug/release build commands |
+| [Google Play deployment](GOOGLE_PLAY_DEPLOYMENT.md) | Versioning, signing, release artifacts and Play Console submission checklist |
 | [Android Media Matrix](ANDROID_MEDIA_TEST_MATRIX.md) | Current physical-device scenarios and known native parity boundaries |
 | [Deep Architectural Audit](audits/deep_architectural_audit.md) | Dated audit findings; verify each finding against current code |
 | [Performance Audit](audits/performance_responsiveness_audit.md) | Dated performance review and recommendations |
