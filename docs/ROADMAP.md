@@ -1,6 +1,6 @@
 # 🗺️ Vibe On — Engineering Roadmap
 
-> **Last reviewed:** 14 December 2026  
+> **Last reviewed:** 16 December 2026  
 > **Scope:** Current repository implementation and active reliability/security work  
 > **Live work:** [PR #148 — Security, Android Playback & Runtime Resilience](https://github.com/Wenodh/Music-Beta/pull/148)
 
@@ -71,7 +71,7 @@ flowchart TD
 
 ## 📱 Phase 3 — Android playback reliability
 
-<kbd>Implementation: partial</kbd> <kbd>Physical-device validation: pending</kbd>
+<kbd>Implementation: native queue delivered</kbd> <kbd>Basic background auto-next: user verified</kbd> <kbd>Full device matrix: pending</kbd>
 
 - [x] Select native playback only when the Android Capacitor plugin is registered.
 - [x] Keep web/PWA playback on the HTML media backend.
@@ -80,14 +80,18 @@ flowchart TD
 - [x] Ignore stale native events when their media ID does not match the active Redux song.
 - [x] Add regression tests for matching, stale and missing native media IDs.
 - [x] Defer PWA worker activation while playback or calls are active.
-- [ ] Verify lock-screen controls and background playback on physical Android devices.
+- [x] Move automatic next-track transitions to the native Media3 queue so they continue while the WebView is suspended.
+- [x] Handle notification/headset Next and Previous through the native queue.
+- [x] Apply native Repeat One, Repeat All and Shuffle behavior and reconcile track changes into Redux when the WebView is active.
+- [x] Confirm basic locked/minimized background auto-next works (user-reported physical-device verification, 16 Dec 2026).
+- [ ] Complete the wider lock-screen, notification, headset, repeat/shuffle and OEM battery-management matrix.
 - [ ] Verify audio focus interruption/recovery and headset disconnect behavior.
 - [ ] Verify offline downloads, airplane-mode playback and track transitions.
-- [ ] Define and validate native queue ownership when the WebView is backgrounded or terminated.
+- [ ] Validate native queue behavior after process recreation and Android lifecycle edge cases; force-stop recovery is not promised.
 - [ ] Migrate and validate native gapless playback/crossfade if product parity is required.
 - [ ] Evaluate native equalizer, software volume boost and visualizer parity.
 
-**Known boundary:** Media3 playback is not yet feature-identical to the web dual-buffer/Web Audio engine. Do not claim native gapless/crossfade or equalizer parity until implemented and tested.
+**Known boundary:** Media3 playback is not yet feature-identical to the web dual-buffer/Web Audio engine. Native automatic queue advancement is implemented, but gapless/crossfade, equalizer, software volume boost and visualizer parity remain outstanding.
 
 ## 📊 Phase 4 — Observability and storage resilience
 
@@ -106,6 +110,20 @@ flowchart TD
 
 **Known boundary:** browser quota estimates are advisory; IndexedDB writes remain authoritative. Push delivery is not implemented and must fail closed.
 
+## 📦 Android release candidate — 1.0.8
+
+- [x] Align `package.json` and `package-lock.json` to `1.0.8`.
+- [x] Make Gradle derive `versionName` from root `package.json`.
+- [x] Increment Android `versionCode` to `12`.
+- [x] Separate unsigned debug CI builds from signed release builds.
+- [x] Add version-tag (`vX.Y.Z`) validation and signed APK/AAB artifact publishing in GitHub Actions.
+- [x] Document local signing, GitHub Actions signing secrets and manual Play Console upload.
+- [ ] Run the updated Android workflow on the current PR head.
+- [ ] Generate and install the signed 1.0.8 candidate; verify the upload certificate matches Play Console.
+- [ ] Upload the AAB to Play Console internal testing and complete release acceptance.
+
+**Release workflow:** PRs and `main` builds create a debug APK only. A matching version tag (for example `v1.0.8`) or manual workflow dispatch with the release option enabled creates signed APK/AAB artifacts. The workflow does not upload to Play Console automatically.
+
 ## 🚀 Phase 5 — Production readiness
 
 <kbd>Planned</kbd>
@@ -118,9 +136,9 @@ flowchart TD
 - [ ] Prepare release notes, rollback instructions and support diagnostics.
 - [ ] Complete release acceptance on web and Android.
 
-## 🧪 Current CI baseline
+## 🧪 Historical CI baseline (not current-head status)
 
-The most recent completed run before the storage retry fix was for commit `02a02c0c97709f78572b6a180a4a1b5aebda332c`:
+The following run history predates the latest native queue and release-workflow changes. It is retained for context and must not be read as the current PR result. The most recent completed run before the storage retry fix was for commit `02a02c0c97709f78572b6a180a4a1b5aebda332c`:
 
 | Workflow | Result | Detail |
 |---|---|---|
@@ -185,3 +203,13 @@ sequenceDiagram
 - [ ] Validate minimize/reopen and process-death behavior on supported devices; do not promise force-stop recovery.
 
 **Design boundary:** Media3 remains the process-independent playback owner. This change hardens the bridge event contract; it does not introduce a second native queue or claim recovery after Android force-stop.
+
+
+## 📱 Native queue and release alignment — 16 Dec 2026
+
+- Native Media3 queue now owns background automatic track transitions; the app owner confirmed the lock/minimize auto-next scenario works.
+- Native notification/headset queue navigation and repeat/shuffle are implemented; continue the complete physical-device matrix before broad release.
+- Android candidate version is `1.0.8` / `versionCode 12`.
+- `versionName` is read from `package.json`; `versionCode` remains the Android Play submission counter in `android/app/build.gradle`.
+- Android CI now builds debug artifacts for PRs/main and signed APK/AAB artifacts only for matching version tags or explicitly requested manual release runs.
+- Play Console upload remains a deliberate manual approval step; no automatic store publication is configured.
