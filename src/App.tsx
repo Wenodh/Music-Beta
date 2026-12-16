@@ -34,16 +34,32 @@ import { joinSession } from './features/session/sessionSlice';
 import { hexToRgb } from './utils/colorUtils';
 import { Browser } from '@capacitor/browser';
 import { Logger } from './lib/logger';
+import { reportAppError } from './services/errorHandlingService';
+
+const CHUNK_RELOAD_KEY = 'vibeon:chunk-reload-at';
 
 const lazyRetry = (componentImport: () => Promise<any>) => {
     return lazy(async () => {
         try {
             return await componentImport();
         } catch (error) {
-            // If the chunk load fails, try one reload
-            console.error('Chunk load failed, reloading...', error);
-            window.location.reload();
-            return { default: () => null };
+            reportAppError(error, 'lazy-component-import');
+            const message = error instanceof Error ? error.message : String(error);
+            const isChunkFailure = /chunk|dynamically imported module|loading css|module script/i.test(message);
+            if (isChunkFailure) {
+                try {
+                    const lastReloadAt = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+                    // Permit one recovery reload per minute; never trap users in a reload loop.
+                    if (Date.now() - lastReloadAt > 60_000) {
+                        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+                        window.location.reload();
+                        return { default: () => null };
+                    }
+                } catch {
+                    // Storage can be unavailable in private browsing; surface the error instead.
+                }
+            }
+            throw error;
         }
     });
 };

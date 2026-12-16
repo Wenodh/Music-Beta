@@ -1,5 +1,9 @@
 # Vibe On — Google Play Store Production Deployment Guide 🚀
 
+> [!IMPORTANT]
+> Store submission steps and Play Console requirements change over time. Verify every requirement in the current Play Console before release; this document is an operational checklist, not proof that a release has been submitted or approved. See [Engineering Roadmap](ROADMAP.md).
+
+
 This guide provides step-by-step instructions for building, signing, and submitting the **Vibe On** Android application (`com.wenodh.vibeon`) to the Google Play Store.
 
 ---
@@ -24,6 +28,8 @@ This guide provides step-by-step instructions for building, signing, and submitt
 
 ## 1. Prerequisites & Versioning
 
+See the [Android 1.0.8 release notes](releases/1.0.8.md) for the candidate metadata and release acceptance checklist.
+
 ### Environment Requirements
 * **Node.js**: v22.0.0 or higher.
 * **Java Development Kit**: JDK 21.
@@ -32,9 +38,10 @@ This guide provides step-by-step instructions for building, signing, and submitt
 
 ### Release Versioning
 Application versioning is configured in `android/app/build.gradle`:
-* **Version Code**: `6` (Must strictly increment for every new Play Console submission).
-* **Version Name**: `1.0.3` (User-visible release version).
-* **`package.json`**: `1.0.3` (Kept in alignment with app releases).
+* **Current release candidate**: `1.0.8`.
+* **Android versionCode**: `12` (must strictly increment for every Play Console submission; never reuse a code).
+* **Version name source**: root `package.json` (`1.0.8`); Gradle reads this value directly so the web/package and Android display versions cannot drift.
+* **Version code source**: root `package.json` → `androidVersionCode` (`12`). Increase it for the next Play upload even when the semantic version changes only by a patch. Gradle reads both values from the package manifest.
 
 ---
 
@@ -82,20 +89,23 @@ The repository `.gitignore` files are pre-configured to strictly exclude all key
    RELEASE_KEY_PASSWORD=your_key_password
    ```
 
-*Note: Relative paths are resolved against the `android/` directory.*
+*Note: Gradle first resolves the configured keystore path from the app module and then checks the Android project root. The example `release-key.keystore` therefore works when stored in `android/` or `android/app/`.
 
 ### CI/CD Pipeline Environment Variables
-In automated CI runners (e.g. GitHub Actions), you can set environment variables instead of creating a file:
-* `RELEASE_STORE_FILE`
+The GitHub Actions release workflow expects these repository Actions secrets:
+* `RELEASE_KEY_BASE64` — base64-encoded upload keystore (decoded only for the release job)
 * `RELEASE_STORE_PASSWORD`
 * `RELEASE_KEY_ALIAS`
 * `RELEASE_KEY_PASSWORD`
+* `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` — public client build configuration
+
+`RELEASE_STORE_FILE` is set by the workflow to `release-key.keystore`. Do not store the keystore itself in the repository.
 
 ---
 
 ## 5. Building Production Release Artifacts (AAB & APK)
 
-Always build fresh production web assets before compiling the native Android binaries.
+Always build fresh production web assets before compiling the native Android binaries. The current candidate is **1.0.8 (12)**. Confirm the version and signing identity before each submission.
 
 ### Step 1: Compile Web Assets & Sync Capacitor
 ```bash
@@ -122,7 +132,7 @@ cd android
 Verify the generated release bundle signature and certificates using `keytool`:
 
 ```bash
-keytool -printcert -jarfile android/app/build.gradle/outputs/bundle/release/app-release.aab
+keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab
 ```
 
 Expect to see your keystore's `Owner`, `Issuer`, `SHA1`, and `SHA256` fingerprints in the output.
@@ -222,11 +232,12 @@ Google Play Store **requires** a publicly accessible Privacy Policy URL for apps
 
 ## 14. Pre-Submission Checklist & Rejection Risks
 
-- [x] `versionCode` set to `7` and `versionName` set to `1.0.3` in `android/app/build.gradle`.
-- [x] Target SDK set to `36` (Android 16 compatibility).
-- [x] `signing.properties` created locally with valid upload key credentials.
-- [x] Web assets built (`npm run build`) and synced to Capacitor (`npx cap sync android`).
-- [x] Signed AAB generated successfully via `./gradlew bundleRelease`.
+- [ ] Confirm candidate is `versionName 1.0.8` and `versionCode 12`; increment the code before any subsequent Play upload.
+- [ ] Confirm target SDK and all current Play policy requirements in Play Console.
+- [ ] Confirm the configured upload key matches the Play Console upload certificate.
+- [ ] Build web assets (`npm run build`) and sync Capacitor (`npx cap sync android`).
+- [ ] Generate a signed AAB via `./gradlew bundleRelease` and verify its signature.
+- [ ] Install and validate the exact signed release candidate on physical Android devices.
 - [ ] SHA-1 and SHA-256 signatures registered in Google Cloud Console & Supabase Redirect URIs.
 - [ ] Privacy Policy deployed to a public HTTP/HTTPS URL and entered in Play Console.
 - [ ] Demo credentials provided for Play Store app review team under App Access.

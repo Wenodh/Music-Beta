@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import appPackage from '../../package.json';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
 import { setLanguage } from '../features/language/languageSlice';
 import {
@@ -1638,7 +1639,7 @@ const SettingsDrawer: React.FC = () => {
                             <img src="/vibeon-logo.png" alt="Vibe On" className="w-16 h-16 mx-auto rounded-2xl shadow-md" />
                             <div>
                                 <h3 className="text-lg font-black text-gray-900 dark:text-white">Vibe On</h3>
-                                <p className="text-xs text-gray-400">Version 1.3.1 (Build 6)</p>
+                                <p className="text-xs text-gray-400">Version {appPackage.version} (Build {appPackage.androidVersionCode})</p>
                             </div>
                             <p className="text-xs text-gray-500 max-w-sm mx-auto">
                                 Premium high-fidelity music streaming, lossless offline playback, social layer, and listening parties.

@@ -1,5 +1,9 @@
 # Community Music Discovery & Feed Architecture 💬🎵
 
+> [!NOTE]
+> **Specification reference:** this document explains the feature's intended architecture or behavior. It is not proof that every described capability is shipped. Check current code and the [Engineering Roadmap](ROADMAP.md) for implementation and validation status.
+
+
 > **Document Status**: Production Architecture & Technical Specification
 > **Sprint Scope**: Sprint 4.3
 > **Target Module**: `src/pages/Community.tsx`, `src/features/social/communitySlice.ts`, `src/services/communityService.ts`

@@ -95,6 +95,15 @@ class ArcadeAudioEngine {
         osc.stop(ctx.currentTime + 0.25);
     }
 
+    // Game-specific sound aliases share the existing synthesized effects.
+    public playClick() { this.playCollect(); }
+    public playCardFlip() { this.playCollect(); }
+    public playGameOver() { this.playCollision(); }
+    public playCoin() { this.playCollect(); }
+    public playNote(_frequency?: number, _duration?: number) { this.playMilestone(); }
+    public playBonus() { this.playMilestone(); }
+    public playLaser() { this.playJump(); }
+
     public playMilestone() {
         if (!this.enabled) return;
         const ctx = this.getContext();

@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import debounce from 'lodash/debounce';
 import { musicApiService } from '../services/musicApiService';
 
-const Navbar: React.FC = ({ focusSearch = false, isVisible: propVisible }: { focusSearch?: boolean; isVisible?: boolean }) => {
+const Navbar: React.FC<{ focusSearch?: boolean; isVisible?: boolean }> = ({ focusSearch = false, isVisible: propVisible }) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const inputRef = React.useRef<HTMLInputElement>(null);

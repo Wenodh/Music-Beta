@@ -106,7 +106,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     const handleNext = () => {
         setExitDirection(-1000);
         setMoveDirection('forward');
-        dispatch(nextSongAction());
+        dispatch(nextSongAction({ isManual: true }));
     };
 
     const handlePrev = () => {

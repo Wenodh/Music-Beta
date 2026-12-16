@@ -1,5 +1,9 @@
 # Vibe On — User Guide 🎧
 
+> [!NOTE]
+> This guide describes user-facing workflows. Availability can vary by platform and release; consult in-app behavior and the [Engineering Roadmap](ROADMAP.md) for known web/Android differences.
+
+
 Welcome to **Vibe On**, a premium, high-fidelity music experience designed for discovery and immersive listening. This guide explains how to use the application and make the absolute most of its premium features.
 
 ---

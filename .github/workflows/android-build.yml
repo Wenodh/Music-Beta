@@ -1,32 +1,46 @@
-name: Build Android
+name: Android Build & Release
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+    tags: ['v*']
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Build signed release APK and Play Store AAB
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Android build
     runs-on: ubuntu-latest
+    env:
+      RELEASE_BUILD: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release == true) }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: set up JDK 21
+      - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'zulu'
 
-      - name: Initialize Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: 'npm'
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
@@ -37,49 +51,70 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
-      - name: Sync with Capacitor
+      - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Decode Keystore
+      - name: Verify release tag matches package version
+        if: env.RELEASE_BUILD == 'true' && startsWith(github.ref, 'refs/tags/v')
         run: |
-          if [ -n "${{ secrets.RELEASE_KEY_BASE64 }}" ]; then
-            echo "${{ secrets.RELEASE_KEY_BASE64 }}" | base64 --decode > android/app/release-key.keystore
-          elif [ -n "${{ vars.RELEASE_KEY_BASE64 }}" ]; then
-            echo "${{ vars.RELEASE_KEY_BASE64 }}" | base64 --decode > android/app/release-key.keystore
-          else
-            if [ "${{ github.event_name }}" == "push" ] && [ "${{ github.ref }}" == "refs/heads/main" ]; then
-              echo "Error: RELEASE_KEY_BASE64 not found in secrets/vars. This is required for main branch builds."
-              exit 1
-            else
-              echo "Warning: RELEASE_KEY_BASE64 not found. This is expected for PRs. Build will be unsigned."
-            fi
-          fi
+          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          test "$PACKAGE_VERSION" = "$TAG_VERSION" || {
+            echo "Tag v$TAG_VERSION does not match package.json version $PACKAGE_VERSION"
+            exit 1
+          }
 
-      - name: Build Android
+      - name: Build debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew --warning-mode=all assembleDebug assembleRelease bundleRelease
+          ./gradlew --warning-mode=all assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: vibeon-${{ github.sha }}-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Decode Android upload keystore
+        if: env.RELEASE_BUILD == 'true'
         env:
+          RELEASE_KEY_BASE64: ${{ secrets.RELEASE_KEY_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEY_BASE64" ]; then
+            echo "RELEASE_KEY_BASE64 secret is required for signed release builds."
+            exit 1
+          fi
+          printf '%s' "$RELEASE_KEY_BASE64" | base64 --decode > android/app/release-key.keystore
+          test -s android/app/release-key.keystore
+
+      - name: Build signed release APK and Play Store AAB
+        if: env.RELEASE_BUILD == 'true'
+        run: |
+          cd android
+          ./gradlew --warning-mode=all assembleRelease bundleRelease
+        env:
+          RELEASE_STORE_FILE: release-key.keystore
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          RELEASE_STORE_FILE: release-key.keystore
 
-      - name: Upload APK
+      - name: Upload signed release APK
+        if: env.RELEASE_BUILD == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: vibeon-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload release APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: vibeon-release-apk
+          name: vibeon-${{ github.ref_name }}-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
 
-      - name: Upload AAB
+      - name: Upload Google Play AAB
+        if: env.RELEASE_BUILD == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: vibeon-release-aab
+          name: vibeon-${{ github.ref_name }}-play-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 90

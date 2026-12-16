@@ -56,9 +56,9 @@ const AlbumItem: React.FC<AlbumItemProps> = React.memo((props) => {
                 </div>
             </div>
             <div className="w-full px-1">
-                <p className="font-extrabold text-sm truncate group-hover:text-primary transition-colors leading-tight text-slate-100">{decodeHtmlEntities(name)}</p>
+                <p className="font-extrabold text-sm truncate text-slate-900 dark:text-slate-100 group-hover:text-primary transition-colors leading-tight">{decodeHtmlEntities(name)}</p>
                 {artists && (
-                    <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{decodeHtmlEntities(artists)}</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium truncate mt-0.5">{decodeHtmlEntities(artists)}</p>
                 )}
             </div>
         </motion.div>

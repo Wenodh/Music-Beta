@@ -31,6 +31,9 @@ describe('IceServerService Unit Tests (Task 3)', () => {
         expect(config.iceServers).toBeDefined();
         expect(config.iceServers.length).toBeGreaterThanOrEqual(2);
         expect(config.iceServers[0].urls).toContain('stun:stun.l.google.com:19302');
+        expect(config.iceServers.every((server) =>
+            (Array.isArray(server.urls) ? server.urls : [server.urls]).every((url) => url.startsWith('stun:'))
+        )).toBe(true);
         expect(config.iceTransportPolicy).toBe('all');
     });
 

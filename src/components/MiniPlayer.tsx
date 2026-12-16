@@ -43,7 +43,7 @@ const MiniPlayer: React.FC<MiniPlayerProps> = ({ onClose }) => {
                         {isPlaying ? <IoPause size={24} /> : <IoPlay size={24} className="ml-1" />}
                     </button>
                     <button
-                        onClick={() => dispatch(nextSong())}
+                        onClick={() => dispatch(nextSong({ isManual: true }))}
                         className="text-white hover:scale-110 active:scale-90 transition-all p-2 rounded-full bg-white/10 backdrop-blur-md"
                     >
                         <IoPlaySkipForward size={22} />

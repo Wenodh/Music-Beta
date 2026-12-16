@@ -1,8 +1,39 @@
-# Vibe On — Canonical Developer Guide 🛠️
+# 🛠️ Vibe On — Canonical Developer Guide
 
 Welcome to the **Vibe On** Canonical Developer Guide. This document serves as the single, comprehensive technical reference for working with the Vibe On project. It details local development setups, the directory structure, the technical architecture, and guides on workflows, optimizations, and troubleshooting.
 
 ---
+
+## 🧭 Current implementation status (December 2026)
+
+Use [the engineering roadmap](ROADMAP.md) as the source of truth for active work and validation. This guide is the canonical developer reference; historical audit documents are not live status reports.
+
+### Runtime boundaries
+
+| Concern | Current behavior | Important limitation |
+|---|---|---|
+| Web playback | HTML media + Web Audio path | Browser autoplay and background policies still apply |
+| Android playback | Capacitor plugin → AndroidX Media3 queue when available | Native equalizer, software boost, visualizer and gapless/crossfade parity remain outstanding |
+| Offline media | IndexedDB-backed downloads with quota preflight where supported | Browser quota estimates are advisory; final writes can still fail |
+| E2EE | Non-extractable local private key and verified peer fingerprints | A changed peer key must be verified out-of-band before trust is restored |
+| Calling | Supabase signaling plus WebRTC ICE configuration | TURN relay requires configured credentials; STUN-only is not reliable across every NAT |
+| Diagnostics | Sanitized and bounded local diagnostic history | Sanitization reduces accidental exposure; it does not make client logs a secure secret store |
+| Push | Fail-closed placeholder until delivery is implemented | Do not report a push as delivered when no provider transport ran |
+
+### Runtime topology
+
+```mermaid
+flowchart TB
+  UI[React UI] --> STORE[Redux Toolkit]
+  UI --> SERVICES[Domain services]
+  SERVICES --> MUSIC[Music API provider]
+  SERVICES --> DB[IndexedDB / local storage]
+  SERVICES --> SB[Supabase Auth / Postgres / Realtime]
+  SERVICES --> WEBRTC[WebRTC + ICE service]
+  SERVICES --> NATIVE[Capacitor native bridge]
+  NATIVE --> MEDIA3[Android Media3 service]
+  SERVICES --> LOGS[Sanitized diagnostics]
+```
 
 ## 🏗️ Technical Architecture Overview
 
@@ -12,7 +43,7 @@ Vibe On is a high-performance, hybrid single-page application built on a modern 
        ┌────────────────────────────────────────────────────────┐
        │                       UI Layer                         │
        │  Modern Glassmorphism / Cyber Themes / Plus Jakarta    │
-       │     React 18 / Tailwind CSS / Framer Motion Pages      │
+       │     React 19 / TypeScript / Tailwind CSS / Framer Motion Pages      │
        └───────────────┬────────────────────────┬───────────────┘
                        │                        │
                        ▼                        ▼
@@ -73,15 +104,30 @@ To assist developers, we separate features currently implemented in the codebase
 * **Java Development Kit (JDK)**: JDK 21 (required for Capacitor Android builds).
 * **Android Studio**: Installed with SDK platforms and virtual emulators (for Android development).
 
+### TypeScript & Quality Checks
+- Run `npm run typecheck` to type-check application source files with the repository TypeScript project configuration. This is separate from Vite's production build, which transpiles TypeScript but does not perform full type checking.
+- Run `npm run lint` for ESLint checks, `npm test` for unit and integration coverage, and `npm run build` for production assets. GitHub Actions runs these quality gates on pull requests.
+
+### Runtime Error Handling & API Contracts
+- `musicApiService` validates known music response envelopes and entity/collection shapes before caching; malformed provider payloads are rejected so error pages are not cached as successful content.
+- `errorHandlingService` normalizes cancellation, network, rate-limit, client, and server failures and reports safe metadata without logging raw request/response bodies.
+- Lazy chunk recovery is limited to one reload per minute; repeated chunk failures surface through the React error boundary instead of causing an infinite reload loop.
+- Redux serializability checks remain enabled; only Redux Persist lifecycle actions are excluded.
+
 ### Calling Reliability Checks
 - Run `npm test` for unit and integration coverage.
 - Run `npm run test:e2e` for desktop Chromium and mobile Chromium-emulation WebRTC negotiation, stats, and ICE-restart coverage.
 - Run the Android build workflow to compile the Capacitor foreground-call service and notification action bridge; validate lock-screen behavior on a physical Android device or emulator before release.
 
+### Android build reference
+- Current Android release candidate: **1.0.8 (versionCode 12)**. Gradle and the About screen read `version` and `androidVersionCode` from root `package.json`; update both fields together for every Play submission.
+- Follow the [Android Build Guide](../android/BUILD_INSTRUCTIONS.md) for the checked-in Gradle wrapper, JDK 21, SDK 36, debug APK and signed release bundle commands. PR/main builds produce debug APKs; version tags (`vX.Y.Z`) produce signed release APK/AAB artifacts when the required GitHub Actions signing secrets are configured.
+- The Android app currently targets SDK 36 with min SDK 24. A successful build is not a substitute for the physical-device scenarios in the [Android Media Test Matrix](ANDROID_MEDIA_TEST_MATRIX.md).
+
 ### Setup Steps
 1. **Clone and Install Dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 2. **Setup Environment Variables**:
    Create a `.env` file in the root repository folder:
@@ -263,7 +309,7 @@ To maintain extreme stability and avoid regressions, always run the following pr
 
 ### Type Checking
 ```bash
-npx tsc --noEmit
+npm run typecheck
 ```
 
 ### Code Style Linting
@@ -399,3 +445,10 @@ Vibe On Phase 2 establishes a complete social music experience across profiles, 
 * `uploadSettings` and `fetchSettings` now reject their async thunks when Supabase operations fail. Callers must inspect the thunk result or use `.unwrap()` when a dependent operation must wait for success; do not treat a rejected sync as successful.
 * The `send-push-notification` Supabase Edge Function is intentionally fail-closed and returns HTTP `501 not_implemented` until authenticated sender/recipient authorization, subscription lookup, actual Web Push delivery, and idempotency are implemented. It must not report a notification as delivered when no transport has run. In-app notifications remain the fallback.
 * Download attempts have a bounded 120-second timeout. Timed-out attempts enter the existing bounded retry policy; user cancellation remains distinct from a timeout.
+
+
+## Phase 4 — Runtime observability and storage resilience
+- Diagnostic entries are recursively sanitized before persistence, including nested credential and personal-identifier fields, JWTs, bearer values, and sensitive URL query parameters.
+- Diagnostic history is bounded to 500 entries, seven days, and approximately 250 KB to reduce localStorage pressure. Errors remain available for support; verbose/playback traces remain user-controlled.
+- Downloads consult the browser storage estimate when a response provides a content length and fail early with an actionable message when remaining quota is insufficient. This preflight failure is permanent for that attempt and is not retried; browsers without estimates continue with IndexedDB quota enforcement.
+- Push delivery remains unavailable until VAPID/FCM credentials, authenticated subscription storage, and provider delivery are configured; the API must not report false delivery success.

@@ -9,12 +9,14 @@ if (signingPropertiesFile.exists()) {
 android {
     namespace = "com.wenodh.vibeon"
     compileSdk = rootProject.ext.compileSdkVersion
+    def appPackage = new groovy.json.JsonSlurper().parse(rootProject.file("../package.json"))
+
     defaultConfig {
         applicationId "com.wenodh.vibeon"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 11
-        versionName "1.0.7"
+        versionCode(appPackage.androidVersionCode as int)
+        versionName(appPackage.version.toString())
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
