@@ -13,7 +13,7 @@ Use [the engineering roadmap](ROADMAP.md) as the source of truth for active work
 | Concern | Current behavior | Important limitation |
 |---|---|---|
 | Web playback | HTML media + Web Audio path | Browser autoplay and background policies still apply |
-| Android playback | Capacitor plugin → AndroidX Media3 when available | Native equalizer, software boost, visualizer and gapless/crossfade parity remain outstanding |
+| Android playback | Capacitor plugin → AndroidX Media3 queue when available | Native equalizer, software boost, visualizer and gapless/crossfade parity remain outstanding |
 | Offline media | IndexedDB-backed downloads with quota preflight where supported | Browser quota estimates are advisory; final writes can still fail |
 | E2EE | Non-extractable local private key and verified peer fingerprints | A changed peer key must be verified out-of-band before trust is restored |
 | Calling | Supabase signaling plus WebRTC ICE configuration | TURN relay requires configured credentials; STUN-only is not reliable across every NAT |
@@ -120,7 +120,8 @@ To assist developers, we separate features currently implemented in the codebase
 - Run the Android build workflow to compile the Capacitor foreground-call service and notification action bridge; validate lock-screen behavior on a physical Android device or emulator before release.
 
 ### Android build reference
-- Follow the [Android Build Guide](../android/BUILD_INSTRUCTIONS.md) for the checked-in Gradle wrapper, JDK 21, SDK 36, debug APK and signed release bundle commands.
+- Current Android release candidate: **1.0.8 (versionCode 12)**. Gradle reads the user-visible version from root `package.json`; increment `versionCode` in `android/app/build.gradle` for every Play submission.
+- Follow the [Android Build Guide](../android/BUILD_INSTRUCTIONS.md) for the checked-in Gradle wrapper, JDK 21, SDK 36, debug APK and signed release bundle commands. PR/main builds produce debug APKs; version tags (`vX.Y.Z`) produce signed release APK/AAB artifacts when the required GitHub Actions signing secrets are configured.
 - The Android app currently targets SDK 36 with min SDK 24. A successful build is not a substitute for the physical-device scenarios in the [Android Media Test Matrix](ANDROID_MEDIA_TEST_MATRIX.md).
 
 ### Setup Steps
