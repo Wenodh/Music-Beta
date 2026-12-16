@@ -11,7 +11,7 @@ This guide covers a clean local Android build for Vibe On. The Android app uses 
 - **Gradle:** use the checked-in wrapper (Gradle 8.14.3); do not install or invoke a separate system Gradle.
 - **Android SDK environment:** configure `ANDROID_HOME` (or Android Studio's SDK path) and ensure platform-tools are on `PATH`.
 
-The project currently declares min SDK 24, compile SDK 36, target SDK 36, application ID `com.wenodh.vibeon`, version name `1.0.7`, and version code `11`. Confirm current Android/Play policy requirements before release; these values may change.
+The current release candidate is **Vibe On 1.0.8 (versionCode 12)**. The application ID is `com.wenodh.vibeon`; min SDK is 24, compile SDK is 36 and target SDK is 36. Gradle reads `versionName` directly from the root `package.json`; increment `versionCode` in `android/app/build.gradle` for every Play Console upload. Never reuse a previously submitted version code.
 
 ## 🚀 Fresh checkout → Debug APK
 
@@ -55,14 +55,14 @@ Google services are optional for a local debug build. If Firebase/FCM functional
 
 ## 🏷️ Release signing
 
-Release builds are blocked unless a valid signing configuration is present. Configure either an untracked `android/signing.properties` file or the following environment variables:
+Release builds are blocked unless a valid signing configuration is present. Configure either an untracked `android/signing.properties` file or the following environment variables. The keystore must be the same upload key registered with Play App Signing for existing app updates:
 
 - `RELEASE_STORE_FILE`
 - `RELEASE_STORE_PASSWORD`
 - `RELEASE_KEY_ALIAS`
 - `RELEASE_KEY_PASSWORD`
 
-Keep the keystore and signing properties out of source control and backups accessible to unauthorized users. Build a release bundle from the `android` directory:
+Keep the keystore and signing properties out of source control; store encrypted backups securely. `RELEASE_STORE_FILE` may be an absolute path or a path resolved by the Gradle app module/root fallback. Build a release bundle from the `android` directory:
 
 ```bash
 ./gradlew bundleRelease
@@ -73,6 +73,19 @@ Expected output:
 ```text
 android/app/build/outputs/bundle/release/app-release.aab
 ```
+
+For a local release build, make sure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set before the web build. Verify the AAB signature before uploading:
+
+```bash
+keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
+```
+
+### GitHub Actions release build
+
+- Pull requests and ordinary `main` pushes build and publish a **debug APK artifact only**; they do not require production signing credentials.
+- Push a version tag matching `package.json` (for example `v1.0.8`) to trigger a signed release build, or run the workflow manually with **Build signed release APK and Play Store AAB** enabled.
+- Configure these GitHub Actions secrets: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `RELEASE_KEY_BASE64` (base64-encoded upload keystore), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`.
+- The workflow validates that a tag version matches `package.json`, then uploads a signed APK and Play Store AAB as workflow artifacts. It does **not** publish to Google Play automatically; review and upload the AAB in Play Console yourself.
 
 ## 🧪 Troubleshooting
 
