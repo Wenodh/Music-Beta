@@ -46,6 +46,7 @@ These documents describe individual product areas. They are design/behavior refe
 ## 🔐 Policy and operations
 
 - [Google Play deployment](GOOGLE_PLAY_DEPLOYMENT.md)
+- [Android 1.0.8 release notes](releases/1.0.8.md)
 - [Privacy policy draft](PRIVACY_POLICY_DRAFT.md) — draft only; obtain appropriate legal review before publishing.
 
 ## 🧭 Which document wins?
