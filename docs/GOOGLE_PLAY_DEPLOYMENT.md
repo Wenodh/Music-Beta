@@ -39,7 +39,7 @@ Application versioning is configured in `android/app/build.gradle`:
 * **Current release candidate**: `1.0.8`.
 * **Android versionCode**: `12` (must strictly increment for every Play Console submission; never reuse a code).
 * **Version name source**: root `package.json` (`1.0.8`); Gradle reads this value directly so the web/package and Android display versions cannot drift.
-* **Version code source**: `android/app/build.gradle` (`12`). Increase it for the next Play upload even when the semantic version changes only by a patch.
+* **Version code source**: root `package.json` → `androidVersionCode` (`12`). Increase it for the next Play upload even when the semantic version changes only by a patch. Gradle reads both values from the package manifest.
 
 ---
 
