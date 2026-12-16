@@ -108,6 +108,7 @@ Start with the [documentation index](./docs/README.md).
 | [Roadmap](./docs/ROADMAP.md) | Current implementation status and next milestones |
 | [Android build guide](./android/BUILD_INSTRUCTIONS.md) | JDK/SDK requirements and debug/release build steps |
 | [Google Play deployment](./docs/GOOGLE_PLAY_DEPLOYMENT.md) | Versioning, upload signing, AAB generation and Play Console checklist |
+| [Android 1.0.8 release notes](./docs/releases/1.0.8.md) | Candidate highlights and release acceptance checklist |
 | [Android media matrix](./docs/ANDROID_MEDIA_TEST_MATRIX.md) | Physical-device playback and calling validation |
 | [Playback diagnostics](./docs/PLAYBACK_DIAGNOSTICS.md) | Collecting useful diagnostics |
 | [Privacy policy draft](./docs/PRIVACY_POLICY_DRAFT.md) | Draft privacy disclosures; not a legal approval |
