@@ -28,6 +28,8 @@ This guide provides step-by-step instructions for building, signing, and submitt
 
 ## 1. Prerequisites & Versioning
 
+See the [Android 1.0.8 release notes](releases/1.0.8.md) for the candidate metadata and release acceptance checklist.
+
 ### Environment Requirements
 * **Node.js**: v22.0.0 or higher.
 * **Java Development Kit**: JDK 21.
