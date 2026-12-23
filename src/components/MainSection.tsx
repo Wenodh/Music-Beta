@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAppSelector } from '../hooks/redux';
 import Slider from './Slider';
 import DailyMix from './DailyMix';
+import HomeRecommendationSections from './HomeRecommendationSections';
 import { motion } from 'framer-motion';
 import { IoCloudOffline, IoArrowForward, IoGameControllerOutline, IoRefreshOutline } from 'react-icons/io5';
 import { useNavigate } from 'react-router-dom';
@@ -381,6 +382,16 @@ const MainSection: React.FC = () => {
                         return null;
                 }
             })}
+
+            <HomeRecommendationSections
+                latestSongs={data.latestSongs}
+                trendingSongs={data.songs}
+                recentlyPlayed={recentlyPlayed || []}
+                chillPlaylists={data.chill}
+                meditationPlaylists={data.meditation}
+                workoutPlaylists={data.workout}
+                fallbackPlaylists={data.playlists}
+            />
 
         </motion.div>
     );
