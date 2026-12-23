@@ -38,15 +38,17 @@ interface ActiveSession {
 let databasePromise: Promise<IDBDatabase> | null = null;
 let activeSession: ActiveSession | null = null;
 const playedSongIdsThisRuntime = new Set<string>();
-let pendingAttribution: { source: ListeningSource; intent: ListeningIntent } = { source: 'unknown', intent: 'unknown' };
+let pendingAttribution: { source: ListeningSource; intent: ListeningIntent; createdAt: number } = { source: 'unknown', intent: 'unknown', createdAt: 0 };
 
 export const setNextListeningAttribution = (source: ListeningSource, intent: ListeningIntent = 'intentional'): void => {
-    pendingAttribution = { source, intent };
+    pendingAttribution = { source, intent, createdAt: Date.now() };
 };
 
 export const consumeListeningAttribution = (): { source: ListeningSource; intent: ListeningIntent } => {
-    const attribution = pendingAttribution;
-    pendingAttribution = { source: 'unknown', intent: 'unknown' };
+    const attribution = Date.now() - pendingAttribution.createdAt <= 15_000
+        ? { source: pendingAttribution.source, intent: pendingAttribution.intent }
+        : { source: 'unknown' as const, intent: 'unknown' as const };
+    pendingAttribution = { source: 'unknown', intent: 'unknown', createdAt: 0 };
     return attribution;
 };
 
