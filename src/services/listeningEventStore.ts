@@ -194,3 +194,17 @@ export const getStoredListeningSessions = async (): Promise<StoredListeningSessi
         request.onerror = () => reject(request.error || new Error('Unable to read listening sessions'));
     });
 };
+
+
+export const getStoredFavoriteInteractions = async (): Promise<StoredListeningSession[]> => {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+        const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
+        request.onsuccess = () => resolve(
+            (request.result as StoredListeningSession[])
+                .filter((event) => event.eventType === 'favorite_added')
+                .sort((a, b) => b.timestamp - a.timestamp)
+        );
+        request.onerror = () => reject(request.error || new Error('Unable to read favorite interactions'));
+    });
+};
