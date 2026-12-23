@@ -1,5 +1,4 @@
 import type { Song } from '../types/music';
-import { supabase } from '../lib/supabase';
 
 export type ListeningEndReason = 'paused' | 'track_changed' | 'completed' | 'interrupted' | 'skipped' | 'unknown';
 export type ListeningSource = 'home' | 'daily_mix' | 'search' | 'queue' | 'library' | 'radio' | 'unknown';
@@ -41,6 +40,12 @@ interface ActiveSession {
 
 let databasePromise: Promise<IDBDatabase> | null = null;
 let activeSession: ActiveSession | null = null;
+let activeAnalyticsUserId: string | null = null;
+
+/** Updated by the auth lifecycle; events inherit ownership at creation time. */
+export const setListeningAnalyticsUserId = (userId: string | null): void => {
+    activeAnalyticsUserId = userId;
+};
 const playedSongIdsThisRuntime = new Set<string>();
 let pendingAttribution: { source: ListeningSource; intent: ListeningIntent; createdAt: number } = { source: 'unknown', intent: 'unknown', createdAt: 0 };
 
@@ -180,20 +185,11 @@ export const startListeningSession = (
         isReplay: playedSongIdsThisRuntime.has(String(song.id)),
         source: attribution.source,
         intent: attribution.intent,
+        ownerUserId: activeAnalyticsUserId ?? undefined,
     };
 
     activeSession = { event, lastPosition: null, lastPersistedDuration: 0, effectiveListeningSeconds: 0 };
     persistSafely(event);
-    // Bind the event to the account active at creation time. A guest event is
-    // never retroactively uploaded after a later sign-in on a shared device.
-    void supabase.auth.getSession().then(({ data: { session } }) => {
-        if (!session?.user || !event.ownerUserId) {
-            if (!session?.user) return;
-        }
-        event.ownerUserId = session.user.id;
-        if (activeSession?.event.id === event.id) activeSession.event.ownerUserId = session.user.id;
-        persistSafely({ ...event });
-    }).catch(() => undefined);
 
     // Hydrate replay history from previous app launches without delaying playback.
     void hasPreviousListeningSession(event.songId).then((wasPlayedBefore) => {
@@ -264,13 +260,9 @@ export const recordFavoriteInteraction = (song: Song): void => {
         eventType: 'favorite_added',
         source: 'unknown',
         intent: 'intentional',
+        ownerUserId: activeAnalyticsUserId ?? undefined,
     };
     persistSafely(event);
-    void supabase.auth.getSession().then(({ data: { session } }) => {
-        if (!session?.user) return;
-        event.ownerUserId = session.user.id;
-        persistSafely({ ...event });
-    }).catch(() => undefined);
 };
 
 export const getStoredListeningSessions = async (): Promise<StoredListeningSession[]> => {
