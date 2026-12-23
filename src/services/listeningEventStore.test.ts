@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getEffectivePlaybackSpeed, getListenedPositionDelta } from './listeningEventStore';
+import { getEffectivePlaybackSpeed, getListenedPositionDelta, hasPlayedSongBefore } from './listeningEventStore';
 
 describe('getListenedPositionDelta', () => {
     it('counts forward playback position changes', () => {
@@ -29,5 +29,23 @@ describe('getEffectivePlaybackSpeed', () => {
 
     it('falls back to normal speed when there is no measured duration', () => {
         expect(getEffectivePlaybackSpeed(0, 0)).toBe(1);
+    });
+});
+
+
+describe('hasPlayedSongBefore', () => {
+    const events = [
+        { songId: 'track-1', eventType: 'listening_session', durationPlayedSeconds: 42 },
+        { songId: 'track-2', eventType: 'favorite_added', durationPlayedSeconds: 0 },
+        { songId: 'track-3', eventType: 'listening_session', durationPlayedSeconds: 0 },
+    ] as any[];
+
+    it('recognises a track listened to in a previous app session', () => {
+        expect(hasPlayedSongBefore(events, 'track-1')).toBe(true);
+    });
+
+    it('does not treat favourites or zero-duration sessions as previous listens', () => {
+        expect(hasPlayedSongBefore(events, 'track-2')).toBe(false);
+        expect(hasPlayedSongBefore(events, 'track-3')).toBe(false);
     });
 });
