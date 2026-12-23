@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAppDispatch } from '../hooks/redux';
 import { playMusic } from '../features/musicplayer/musicPlayerSlice';
-import { ListeningSource, setNextListeningAttribution } from '../services/listeningEventStore';
+import { setNextListeningAttribution, type ListeningSource } from '../services/listeningEventStore';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 
 interface AlbumItemProps {
