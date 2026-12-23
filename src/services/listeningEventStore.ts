@@ -30,6 +30,7 @@ interface ActiveSession {
     event: StoredListeningSession;
     lastPosition: number | null;
     lastPersistedDuration: number;
+    effectiveListeningSeconds: number;
 }
 
 let databasePromise: Promise<IDBDatabase> | null = null;
@@ -143,7 +144,7 @@ export const startListeningSession = (
         intent: 'unknown',
     };
 
-    activeSession = { event, lastPosition: null, lastPersistedDuration: 0 };
+    activeSession = { event, lastPosition: null, lastPersistedDuration: 0, effectiveListeningSeconds: 0 };
     persistSafely(event);
 };
 
@@ -158,13 +159,17 @@ export const recordListeningPosition = (
     const session = activeSession;
     const delta = getListenedPositionDelta(session.lastPosition, position, maxDelta);
     session.lastPosition = position;
-    if (delta > 0) session.event.durationPlayedSeconds += delta;
+    if (delta > 0) {
+        const safePlaybackSpeed = Number.isFinite(playbackSpeed) && playbackSpeed > 0 ? playbackSpeed : 1;
+        session.event.durationPlayedSeconds += delta;
+        session.effectiveListeningSeconds += delta / safePlaybackSpeed;
+        // Preserve accurate real-time listening totals when playback speed changes mid-session.
+        session.event.playbackSpeed = session.event.durationPlayedSeconds / session.effectiveListeningSeconds;
+    }
 
     if (Number.isFinite(duration) && duration > 0) {
         session.event.completionPercentage = Math.min(100, Math.max(0, (position / duration) * 100));
     }
-    if (Number.isFinite(playbackSpeed) && playbackSpeed > 0) session.event.playbackSpeed = playbackSpeed;
-
     if (session.event.durationPlayedSeconds - session.lastPersistedDuration >= FLUSH_INTERVAL_SECONDS ||
         session.event.completionPercentage >= 99) {
         session.lastPersistedDuration = session.event.durationPlayedSeconds;
