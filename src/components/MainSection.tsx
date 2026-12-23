@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAppSelector } from '../hooks/redux';
 import Slider from './Slider';
 import DailyMix from './DailyMix';
+import HomeRecommendationSections from './HomeRecommendationSections';
 import { motion } from 'framer-motion';
 import { IoCloudOffline, IoArrowForward, IoGameControllerOutline, IoRefreshOutline } from 'react-icons/io5';
 import { useNavigate } from 'react-router-dom';
@@ -320,6 +321,15 @@ const MainSection: React.FC = () => {
             animate="visible"
             className="pb-32 pt-4 sm:pt-8 px-2 sm:px-4 will-change-transform contain-layout gpu-accelerated"
         >
+            <HomeRecommendationSections
+                latestSongs={data.latestSongs}
+                trendingSongs={data.songs}
+                recentlyPlayed={recentlyPlayed || []}
+                chillPlaylists={data.chill}
+                meditationPlaylists={data.meditation}
+                workoutPlaylists={data.workout}
+            />
+
             {/* Stale Cache Notice Banner */}
             {isStaleData && (
                 <div className="mb-4 flex items-center justify-between bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-2xl text-xs text-amber-300">
