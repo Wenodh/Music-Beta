@@ -1,0 +1,50 @@
+# VibeOn Recommendations & Discovery
+
+## Current UI
+
+Recommendations are surfaced primarily on Home. The first implementation reuses existing music-provider feeds and local listening history; it does not introduce a new navigation destination or a paid recommendation service.
+
+| Surface | What appears | Current source |
+|---|---|---|
+| Home — Made for You | Daily Mix | Suggestions for up to three recently played tracks |
+| Home — Discover Weekly | Fresh track rotation | Latest-song feed, falling back to trending tracks |
+| Home — Because You Like | Tracks matching recently played artists | Artist names in recent history, matched against latest and trending feeds |
+| Home — Your Vibe Right Now | Mood-oriented playlists | Existing Chill, Meditation and Workout playlist feeds |
+| Player — Song Radio | Contextual next-track suggestions and automatic queue replenishment | Existing per-song suggestions endpoint and one-hour Redux cache |
+
+The Home recommendation sections are deliberately conditional. Empty feeds do not produce empty cards. A new listener can still see fresh/trending discovery and mood playlists; artist-based recommendations appear after listening history exists.
+
+## Current ranking behaviour
+
+Daily Mix combines suggestion responses for the three most recent tracks, deduplicates by provider song ID, removes tracks from the latest 20 recently played entries, and ranks candidates by how many seed tracks recommended them. Ties preserve provider response order. This replaces random shuffling with a repeatable, explainable heuristic.
+
+The other Home sections are currently feed-based rather than machine-learned:
+- Discover Weekly is a fresh-feed presentation, not a seven-day editorial or algorithmic playlist.
+- Because You Like uses artist-name overlap. It does not yet use audio embeddings, genre or mood metadata.
+- Your Vibe Right Now reuses existing mood playlist feeds. It does not infer a real-time mood from sensors or private data.
+
+## Privacy and account behaviour
+
+The initial Home experience uses the Redux recently-played list already available on the device. This UI change does not add new listening-event collection, Supabase tables, background tracking, or cross-account data sharing. Do not describe the current implementation as cross-device taste personalisation.
+
+Future event-based personalisation must keep guest and signed-in profiles isolated, use explicit account ownership and RLS for cloud events, and avoid uploading guest listening events to a shared anonymous profile by default.
+
+## Planned evolution
+
+1. Extend the existing listening analytics contract with meaningful, deduplicated playback signals (intentional play, listen duration, completion, skip, replay, favourite and source).
+2. Persist guest events locally and sync authenticated events with idempotent client event IDs and strict Supabase RLS.
+3. Build a confidence-aware taste profile using listening behaviour, favourites, history and available metadata.
+4. Separate candidate generation, ranking and diversity; use freshness and exploration without allowing popularity to dominate.
+5. Upgrade Daily Mix and Player Song Radio to share the ranking engine.
+6. Add richer explanations, listening insights and experiments only after the underlying signals are reliable.
+
+No LLM or paid ML service is required for the first stages. Candidate sources and ranking signals must degrade gracefully when provider metadata or recommendation endpoints are unavailable.
+
+## Engineering constraints
+
+- Recommendation fetching must remain asynchronous and must never block playback.
+- Deduplicate by stable provider song ID.
+- Keep stale-cache and provider fallback behaviour.
+- Do not infer genre, mood or acoustic features unless the provider actually supplies reliable metadata.
+- Preserve artist and track diversity; avoid repeatedly recommending tracks from the recent-history window.
+- Measure discovery quality (recommendation-to-play conversion, early skips, saves, repeat listens and new-artist discovery), not just total listening time.
