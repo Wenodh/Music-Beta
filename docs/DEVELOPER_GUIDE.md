@@ -465,14 +465,15 @@ The current Home discovery UI is implemented in `src/components/HomeRecommendati
 * **Your Vibe Right Now**: reuses existing Chill, Meditation and Workout playlist feeds, falling back to the top-playlists feed when mood feeds are disabled or empty.
 * **Player Song Radio**: existing per-song suggestions, one-hour Redux cache and automatic queue replenishment remain unchanged.
 
-The new sections are conditional: no empty section is rendered when a feed has no usable items. The first release does not add analytics collection, new Supabase tables, a cloud taste profile, paid services or ML dependencies.
+The new sections are conditional: no empty section is rendered when a feed has no usable items. The current release also records minimal listening sessions locally. Guest events stay local; only events created while signed in are eligible for authenticated cloud sync. The sync service batches idempotent writes to `public.listening_events`, enforces owner-scoped RLS, and never retroactively uploads guest events. This is event infrastructure only—not yet a cloud taste profile or ML recommendation engine.
 
 ### Design constraints
 
 * Keep recommendation requests cancellable and non-blocking; playback must not depend on recommendation availability.
 * Preserve `musicApiService` fallback, stale-cache and request-deduplication behaviour.
 * Do not assume provider responses contain genre, mood or audio-feature metadata.
-* Keep guest and authenticated profiles isolated when event-based personalisation is introduced. Any future cloud event store requires explicit user ownership, RLS and idempotent client event IDs.
+* Keep guest and authenticated profiles isolated. `listeningEventStore.ts` stamps the active account at event creation; `listeningEventSyncService.ts` uploads only matching account-owned events and marks successful batches locally. The `listening_events` table uses `(user_id, event_id)` as its idempotency key and RLS binds every row to `auth.uid()`.
+* Sync is best-effort and non-blocking. It retries at app startup, sign-in and network reconnect; sign-out or account switching stops the previous account's queued batches. Apply `supabase/migrations/20261223000000_authenticated_listening_events.sql` before expecting cloud sync to succeed.
 * Keep light-theme secondary text at accessible contrast. Prefer paired classes such as `text-gray-600 dark:text-gray-400`; reserve `text-white` for dark image overlays, dark surfaces and coloured controls. The global light-theme muted-text rule intentionally preserves muted text inside known dark player surfaces.
 * Separate candidate generation, ranking and diversity as the system evolves; do not couple recommendation UI to the audio engine.
 
