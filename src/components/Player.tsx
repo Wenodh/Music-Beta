@@ -63,7 +63,7 @@ import { classifyMediaError, recordPlaybackDiagnostic } from '../services/playba
 import { acquirePlaybackOwnership } from '../services/playbackCoordinator';
 import { recoverPlaybackAfterLifecycle } from '../services/playbackLifecycle';
 import { showToast } from '../features/ui/uiSlice';
-import { endListeningSession, recordListeningPosition, startListeningSession } from '../services/listeningEventStore';
+import { endListeningSession, recordFavoriteInteraction, recordListeningPosition, startListeningSession } from '../services/listeningEventStore';
 
 const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const dispatch = useAppDispatch();
@@ -1754,6 +1754,12 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         dispatch(playMusic(currentSong));
     };
 
+    const handleToggleFavorite = () => {
+        if (!currentSong) return;
+        if (!isFavorite) recordFavoriteInteraction(currentSong);
+        dispatch(toggleFavoriteCloud(currentSong) as any);
+    };
+
     const handleDoubleTap = (side: 'left' | 'right') => {
         const activeAudio = getActiveAudio();
         const seekAmount = side === 'left' ? -10 : 10;
@@ -1939,7 +1945,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                         whileTap={{ scale: 0.8 }}
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            dispatch(toggleFavoriteCloud(currentSong!) as any);
+                                            handleToggleFavorite();
                                         }}
                                     >
                                         {isFavorite ? (
