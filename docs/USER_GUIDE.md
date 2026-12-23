@@ -130,7 +130,7 @@ The Home screen brings together music discovery based on your listening and the 
 * **Made for You — Daily Mix**: Suggestions are gathered from your recently played tracks. Tracks that appear across multiple seed recommendations are prioritised, and very recent repeats are filtered out.
 * **Discover Weekly**: A rotating selection from the latest music feed, with trending tracks used as a fallback when the latest feed is unavailable.
 * **Because You Like**: When listening history is available, Home surfaces tracks from artists you've recently played.
-* **Your Vibe Right Now**: Browse existing Chill, Meditation and Workout playlist feeds.
+* **Your Vibe Right Now**: Browse Chill, Meditation and Workout playlists when those feeds are enabled; otherwise Home uses the regular top-playlists feed.
 
 Sections appear only when their source has content. New listeners can still discover fresh or trending tracks and mood playlists; artist-based suggestions become available as listening history builds.
 
