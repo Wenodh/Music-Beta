@@ -25,13 +25,15 @@ The other Home sections are currently feed-based rather than machine-learned:
 
 ## Privacy and account behaviour
 
-The initial Home experience uses the Redux recently-played list already available on the device. This UI change does not add new listening-event collection, Supabase tables, background tracking, or cross-account data sharing. Do not describe the current implementation as cross-device taste personalisation.
+The Home discovery experience still uses the existing Redux recently-played list. The player now also records a minimal listening-session event locally in a dedicated IndexedDB database. It captures track metadata, accumulated forward-playback time, completion percentage, playback speed, session start time and an end reason. The same session record is updated periodically, rather than creating a row for every media timeupdate. Manual Next (including the Android notification action) is marked as a skip; natural end-of-track is marked completed; explicit favourite additions are stored as separate interactions. Replaying a track within the current app runtime is flagged on its next session. Source and play intent are explicitly `unknown` until playback entry points provide reliable attribution.
+
+Events remain on the current device: there is no Supabase upload, guest event upload, cross-account sharing, or new background tracking. Analytics persistence is best-effort and failures are isolated from playback. Position jumps (seeks, stale callbacks and large gaps) are not counted as listened time. Native Media3 and HTML audio both feed the same recorder. Replay detection currently covers the current app runtime, not a full cross-session taste profile. The existing offline-download IndexedDB database is untouched. Do not describe this as cross-device taste personalisation.
 
 Future event-based personalisation must keep guest and signed-in profiles isolated, use explicit account ownership and RLS for cloud events, and avoid uploading guest listening events to a shared anonymous profile by default.
 
 ## Planned evolution
 
-1. Extend the existing listening analytics contract with meaningful, deduplicated playback signals (intentional play, listen duration, completion, skip, replay, favourite and source).
+1. Add reliable source/intent attribution at playback entry points and cross-session replay detection; local favourite events and in-runtime replay flags are now recorded, while source/intent remain `unknown`.
 2. Persist guest events locally and sync authenticated events with idempotent client event IDs and strict Supabase RLS.
 3. Build a confidence-aware taste profile using listening behaviour, favourites, history and available metadata.
 4. Separate candidate generation, ranking and diversity; use freshness and exploration without allowing popularity to dominate.
