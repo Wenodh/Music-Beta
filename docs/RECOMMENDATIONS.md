@@ -12,7 +12,7 @@ Recommendations are surfaced primarily on Home. The first implementation reuses 
 | Home — Your Vibe Right Now | Mood-oriented playlists | Existing Chill, Meditation and Workout playlist feeds, falling back to top playlists when mood feeds are unavailable |
 | Player — Song Radio | Contextual next-track suggestions and automatic queue replenishment | Existing per-song suggestions endpoint and one-hour Redux cache |
 
-The Home recommendation sections are deliberately conditional. Empty feeds do not produce empty cards. A new listener can still see fresh/trending discovery and mood playlists; artist-based recommendations appear after listening history exists.
+The Home recommendation sections are deliberately conditional. Empty feeds do not produce empty cards. A new listener can still see fresh/trending discovery and top playlists; artist-based recommendations appear after listening history exists.
 
 ## Current ranking behaviour
 
