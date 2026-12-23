@@ -140,13 +140,15 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     useEffect(() => { currentSongRef.current = currentSong; }, [currentSong]);
     const isPlayingRef = useRef(isPlaying);
     isPlayingRef.current = isPlaying;
+    const playbackSpeedRef = useRef(playbackSpeed);
+    playbackSpeedRef.current = playbackSpeed;
 
     // Session analytics is local and best-effort; it never participates in playback decisions.
     useEffect(() => {
         if (!isPlaying || !currentSong) return;
-        startListeningSession(currentSong, playbackSpeed);
+        startListeningSession(currentSong, playbackSpeedRef.current);
         return () => endListeningSession('paused');
-    }, [currentSong, isPlaying, playbackSpeed]);
+    }, [currentSong, isPlaying]);
     const playbackChannelRef = useRef<BroadcastChannel | null>(null);
     const playbackTabIdRef = useRef(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const streamRecoveryRef = useRef<{ songId: string; attempts: number }>({ songId: '', attempts: 0 });
@@ -1434,7 +1436,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     if (state && state.mediaId === currentSongRef.current?.id) {
                         const position = state.positionMs / 1000;
                         savePlaybackCheckpoint(state.mediaId, position);
-                        recordListeningPosition(position, state.durationMs / 1000, playbackSpeed, 20);
+                        recordListeningPosition(position, state.durationMs / 1000, playbackSpeedRef.current, 20);
                     }
                 }).catch(() => undefined);
                 return;
