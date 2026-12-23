@@ -473,6 +473,7 @@ The new sections are conditional: no empty section is rendered when a feed has n
 * Preserve `musicApiService` fallback, stale-cache and request-deduplication behaviour.
 * Do not assume provider responses contain genre, mood or audio-feature metadata.
 * Keep guest and authenticated profiles isolated when event-based personalisation is introduced. Any future cloud event store requires explicit user ownership, RLS and idempotent client event IDs.
+* Keep light-theme secondary text at accessible contrast. Prefer paired classes such as `text-gray-600 dark:text-gray-400`; reserve `text-white` for dark image overlays, dark surfaces and coloured controls. The global light-theme muted-text rule intentionally preserves muted text inside known dark player surfaces.
 * Separate candidate generation, ranking and diversity as the system evolves; do not couple recommendation UI to the audio engine.
 
 See [RECOMMENDATIONS.md](./RECOMMENDATIONS.md) for the current behaviour, privacy boundaries, planned rollout and engineering acceptance criteria.
