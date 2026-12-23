@@ -9,7 +9,7 @@ Recommendations are surfaced primarily on Home. The first implementation reuses 
 | Home — Made for You | Daily Mix | Suggestions for up to three recently played tracks |
 | Home — Discover Weekly | Fresh track rotation | Latest-song feed, falling back to trending tracks |
 | Home — Because You Like | Tracks matching recently played artists | Artist names in recent history, matched against latest and trending feeds |
-| Home — Your Vibe Right Now | Mood-oriented playlists | Existing Chill, Meditation and Workout playlist feeds |
+| Home — Your Vibe Right Now | Mood-oriented playlists | Existing Chill, Meditation and Workout playlist feeds, falling back to top playlists when mood feeds are unavailable |
 | Player — Song Radio | Contextual next-track suggestions and automatic queue replenishment | Existing per-song suggestions endpoint and one-hour Redux cache |
 
 The Home recommendation sections are deliberately conditional. Empty feeds do not produce empty cards. A new listener can still see fresh/trending discovery and mood playlists; artist-based recommendations appear after listening history exists.
