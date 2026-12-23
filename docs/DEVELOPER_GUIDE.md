@@ -411,7 +411,7 @@ The current Home discovery UI is implemented in `src/components/HomeRecommendati
 * **Daily Mix** (`DailyMix.tsx`): requests suggestions for up to three recent tracks, deduplicates provider IDs, filters the latest 20 recently played tracks and ranks candidates by the number of seed responses that contain them. Ties retain provider order; the old random shuffle has been removed.
 * **Discover Weekly**: presents the latest-song feed, falling back to trending songs, excluding tracks in recent history.
 * **Because You Like**: matches primary artist names from recent history against the existing latest and trending feeds. This is a conservative metadata heuristic, not audio similarity.
-* **Your Vibe Right Now**: reuses existing Chill, Meditation and Workout playlist feeds.
+* **Your Vibe Right Now**: reuses existing Chill, Meditation and Workout playlist feeds, falling back to the top-playlists feed when mood feeds are disabled or empty.
 * **Player Song Radio**: existing per-song suggestions, one-hour Redux cache and automatic queue replenishment remain unchanged.
 
 The new sections are conditional: no empty section is rendered when a feed has no usable items. The first release does not add analytics collection, new Supabase tables, a cloud taste profile, paid services or ML dependencies.
