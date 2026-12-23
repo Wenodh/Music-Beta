@@ -159,7 +159,7 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
         <AnimatePresence>
             {isOpen && (
                 <div
-                    className="h-full flex flex-col text-white overflow-hidden relative"
+                    className="h-full flex flex-col text-gray-900 dark:text-white overflow-hidden relative"
                 >
                     <div
                         ref={scrollContainerRef}
@@ -181,7 +181,7 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
                                                 animate={{
                                                     opacity: activeLineIndex === index ? 1 : 0.2,
                                                     scale: activeLineIndex === index ? 1 : 0.95,
-                                                    color: activeLineIndex === index ? theme.accentColor : 'rgba(255, 255, 255, 1)'
+                                                    color: activeLineIndex === index ? theme.accentColor : (theme.darkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(15, 23, 42, 1)')
                                                 }}
                                                 className="text-2xl md:text-4xl font-black leading-tight cursor-pointer transition-all duration-500 origin-left tracking-tight"
                                                 onClick={() => {
@@ -200,7 +200,7 @@ const Lyrics: React.FC<LyricsProps> = ({ songId, songName, artistName, isOpen, o
                                         <motion.div
                                             initial={{ opacity: 0, y: 20 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            className="whitespace-pre-line text-2xl md:text-3xl font-bold leading-tight text-center bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent"
+                                            className={`whitespace-pre-line text-2xl md:text-3xl font-bold leading-tight text-center ${theme.darkMode ? "bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent" : "text-slate-900"}`}
                                         >
                                             {rawLyrics}
                                         </motion.div>
