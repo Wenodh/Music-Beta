@@ -63,6 +63,7 @@ import { classifyMediaError, recordPlaybackDiagnostic } from '../services/playba
 import { acquirePlaybackOwnership } from '../services/playbackCoordinator';
 import { recoverPlaybackAfterLifecycle } from '../services/playbackLifecycle';
 import { showToast } from '../features/ui/uiSlice';
+import { endListeningSession, recordListeningPosition, startListeningSession } from '../services/listeningEventStore';
 
 const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const dispatch = useAppDispatch();
@@ -139,6 +140,13 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     useEffect(() => { currentSongRef.current = currentSong; }, [currentSong]);
     const isPlayingRef = useRef(isPlaying);
     isPlayingRef.current = isPlaying;
+
+    // Session analytics is local and best-effort; it never participates in playback decisions.
+    useEffect(() => {
+        if (!isPlaying || !currentSong) return;
+        startListeningSession(currentSong, playbackSpeed);
+        return () => endListeningSession('paused');
+    }, [currentSong, isPlaying, playbackSpeed]);
     const playbackChannelRef = useRef<BroadcastChannel | null>(null);
     const playbackTabIdRef = useRef(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const streamRecoveryRef = useRef<{ songId: string; attempts: number }>({ songId: '', attempts: 0 });
@@ -526,6 +534,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     }, [preferredQuality, revokeAudioBlob, revokePreloadBlob]);
 
     const playNextInQueue = useCallback((isManual = true) => {
+        if (isManual) endListeningSession('skipped');
         if (!isManual && repeatMode === 'one') {
             const activeAudio = getActiveAudio();
             activeAudio.currentTime = 0;
@@ -1423,7 +1432,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             if (nativePlaybackService.isAvailable) {
                 void nativePlaybackService.getPlaybackState().then((state) => {
                     if (state && state.mediaId === currentSongRef.current?.id) {
-                        savePlaybackCheckpoint(state.mediaId, state.positionMs / 1000);
+                        const position = state.positionMs / 1000;
+                        savePlaybackCheckpoint(state.mediaId, position);
+                        recordListeningPosition(position, state.durationMs / 1000, playbackSpeed, 20);
                     }
                 }).catch(() => undefined);
                 return;
@@ -1480,6 +1491,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 duration,
                 playbackRate: activeAudio.playbackRate || 1,
             });
+            recordListeningPosition(currentTime, duration, activeAudio.playbackRate || 1);
 
             // Keep browser/OS seek controls current without flooding the
             // Capacitor bridge or Media Session API with every timeupdate event.
@@ -1599,6 +1611,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
         const handleSongEnd = () => {
             if (!isCrossfading) {
+                endListeningSession('completed');
                 if (sleepTimerMode === 'endOfTrack') {
                     dispatchPauseWithTrace('Player pauseMusic dispatch site');
                     dispatch(setSleepTimer(null));
