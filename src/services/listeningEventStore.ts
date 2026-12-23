@@ -13,7 +13,8 @@ export interface StoredListeningSession {
     completionPercentage: number;
     playbackSpeed: number;
     timestamp: number;
-    eventType: 'listening_session';
+    eventType: 'listening_session' | 'favorite_added';
+    isReplay?: boolean;
     source: 'unknown';
     intent: 'unknown';
     endReason?: ListeningEndReason;
@@ -32,6 +33,7 @@ interface ActiveSession {
 
 let databasePromise: Promise<IDBDatabase> | null = null;
 let activeSession: ActiveSession | null = null;
+const playedSongIdsThisRuntime = new Set<string>();
 
 const createId = (): string => {
     if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -119,11 +121,13 @@ export const startListeningSession = (
         playbackSpeed: Number.isFinite(playbackSpeed) && playbackSpeed > 0 ? playbackSpeed : 1,
         timestamp: Date.now(),
         eventType: 'listening_session',
+        isReplay: playedSongIdsThisRuntime.has(String(song.id)),
         // Source/intent remain unknown until playback entry points carry explicit metadata.
         source: 'unknown',
         intent: 'unknown',
     };
 
+    playedSongIdsThisRuntime.add(String(song.id));
     activeSession = { event, lastPosition: null, lastPersistedDuration: 0 };
     persistSafely(event);
 };
@@ -161,11 +165,32 @@ export const endListeningSession = (reason: ListeningEndReason = 'unknown'): voi
     persistSafely({ ...session.event });
 };
 
+export const recordFavoriteInteraction = (song: Song): void => {
+    const imageUrl = typeof song.image === 'string'
+        ? song.image
+        : song.image?.[song.image.length - 1]?.url;
+    persistSafely({
+        id: `favorite-${createId()}`,
+        songId: String(song.id),
+        songName: song.name || song.title || 'Unknown track',
+        artistName: song.primaryArtists || song.artist || 'Unknown artist',
+        albumName: typeof song.album === 'string' ? song.album : song.album?.name,
+        imageUrl,
+        durationPlayedSeconds: 0,
+        completionPercentage: 0,
+        playbackSpeed: 1,
+        timestamp: Date.now(),
+        eventType: 'favorite_added',
+        source: 'unknown',
+        intent: 'intentional',
+    });
+};
+
 export const getStoredListeningSessions = async (): Promise<StoredListeningSession[]> => {
     const db = await openDatabase();
     return new Promise((resolve, reject) => {
         const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
-        request.onsuccess = () => resolve((request.result as StoredListeningSession[]).sort((a, b) => b.timestamp - a.timestamp));
+        request.onsuccess = () => resolve((request.result as StoredListeningSession[]).filter((event) => event.eventType === 'listening_session').sort((a, b) => b.timestamp - a.timestamp));
         request.onerror = () => reject(request.error || new Error('Unable to read listening sessions'));
     });
 };
