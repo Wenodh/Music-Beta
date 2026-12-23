@@ -1355,6 +1355,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 dispatch(setSleepTimer(null));
             } else if (repeatMode === 'one') {
                 void nativePlaybackService.seekTo(0).then(() => nativePlaybackService.play());
+                if (currentSongRef.current) startListeningSession(currentSongRef.current, playbackSpeedRef.current);
             } else {
                 const index = songs.findIndex((song) => song.id === currentSongRef.current?.id);
                 const isLastSong = index === songs.length - 1;
@@ -1626,6 +1627,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     const activeAudio = getActiveAudio();
                     activeAudio.currentTime = 0;
                     activeAudio.play().catch(e => console.warn("Playback failed", e));
+                    if (currentSong) startListeningSession(currentSong, playbackSpeedRef.current);
                 } else {
                     const index = songs.findIndex((song) => song.id === currentSong?.id);
                     const isLastSong = index === songs.length - 1;
