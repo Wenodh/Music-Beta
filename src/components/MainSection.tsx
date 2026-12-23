@@ -328,6 +328,7 @@ const MainSection: React.FC = () => {
                 chillPlaylists={data.chill}
                 meditationPlaylists={data.meditation}
                 workoutPlaylists={data.workout}
+                fallbackPlaylists={data.playlists}
             />
 
             {/* Stale Cache Notice Banner */}
