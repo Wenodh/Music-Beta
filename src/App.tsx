@@ -28,6 +28,7 @@ import { setDownloadedIds, addDownloadedId } from './features/library/librarySli
 import { downloadManager } from './services/downloadManager';
 import { syncLibrary } from './features/library/libraryActions';
 import { supabase } from './lib/supabase';
+import { setListeningAnalyticsUserId } from './services/listeningEventStore';
 import { setError, setUser } from './features/auth/authSlice';
 import { parseNativeOAuthCallback } from './features/auth/nativeOAuthCallback';
 import { joinSession } from './features/session/sessionSlice';
@@ -674,10 +675,12 @@ export const AppContent = () => {
         // Supabase Auth Listener
         supabase.auth.getSession().then(({ data: { session } }) => {
             dispatch(setUser(session?.user ?? null));
+            setListeningAnalyticsUserId(session?.user.id ?? null);
         });
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
             dispatch(setUser(session?.user ?? null));
+            setListeningAnalyticsUserId(session?.user.id ?? null);
             if (event === 'SIGNED_IN' && session?.user) {
                 // Merge local library with cloud on sign in
                 dispatch(syncLibrary({ merge: true }) as any);
