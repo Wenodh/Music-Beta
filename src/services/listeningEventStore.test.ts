@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getListenedPositionDelta } from './listeningEventStore';
+import { getEffectivePlaybackSpeed, getListenedPositionDelta } from './listeningEventStore';
 
 describe('getListenedPositionDelta', () => {
     it('counts forward playback position changes', () => {
@@ -17,5 +17,17 @@ describe('getListenedPositionDelta', () => {
 
     it('supports the slower native position polling interval', () => {
         expect(getListenedPositionDelta(12, 27, 20)).toBe(15);
+    });
+});
+
+
+describe('getEffectivePlaybackSpeed', () => {
+    it('preserves real listening time across playback speed changes', () => {
+        // 60 media seconds at 1x plus 60 at 2x takes 90 real seconds.
+        expect(getEffectivePlaybackSpeed(120, 90)).toBeCloseTo(4 / 3);
+    });
+
+    it('falls back to normal speed when there is no measured duration', () => {
+        expect(getEffectivePlaybackSpeed(0, 0)).toBe(1);
     });
 });
