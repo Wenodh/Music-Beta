@@ -174,7 +174,7 @@ const SearchPage: React.FC = () => {
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                         {Array.from({ length: 10 }).map((_, i) => (
-                            <div key={i} className="flex flex-col gap-3 p-3 rounded-2xl bg-white/5 border border-white/5 animate-pulse">
+                            <div key={i} className="flex flex-col gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/5 animate-pulse">
                                 <div className="w-full aspect-square rounded-xl bg-gray-200/20 dark:bg-neutral-800/60" />
                                 <div className="h-4 w-3/4 bg-gray-200/20 dark:bg-neutral-800/60 rounded" />
                                 <div className="h-3 w-1/2 bg-gray-200/20 dark:bg-neutral-800/60 rounded" />
@@ -188,7 +188,7 @@ const SearchPage: React.FC = () => {
                         <IoSearchOutline size={32} />
                     </div>
                     <h3 className="text-xl font-bold mb-2">Search Error</h3>
-                    <p className="text-sm text-gray-400 max-w-sm mb-6">{searchError}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 max-w-sm mb-6">{searchError}</p>
                     {searchQuery && (
                         <button
                             onClick={() => {
@@ -298,7 +298,7 @@ const SearchPage: React.FC = () => {
                                 <div
                                     key={album.id}
                                     onClick={() => navigate(`/albums/${album.id}`)}
-                                    className="cursor-pointer group bg-white/5 hover:bg-white/10 p-3 rounded-2xl border border-white/5 hover:border-primary/40 transition-all"
+                                    className="cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all"
                                 >
                                     <div className="relative aspect-square mb-2.5 overflow-hidden rounded-xl">
                                         <img
@@ -307,8 +307,8 @@ const SearchPage: React.FC = () => {
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                         />
                                     </div>
-                                    <p className="text-xs font-bold text-white truncate">{decodeHtmlEntities(album.name)}</p>
-                                    <p className="text-[10px] text-gray-400 truncate mt-0.5">Album • {decodeHtmlEntities(album.artist)}</p>
+                                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{decodeHtmlEntities(album.name)}</p>
+                                    <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-0.5">Album • {decodeHtmlEntities(album.artist)}</p>
                                 </div>
                             ))}
 
@@ -316,7 +316,7 @@ const SearchPage: React.FC = () => {
                                 <div
                                     key={artist.id}
                                     onClick={() => navigate(`/artists/${artist.id}`)}
-                                    className="cursor-pointer group bg-white/5 hover:bg-white/10 p-3 rounded-2xl border border-white/5 hover:border-primary/40 transition-all flex flex-col items-center text-center"
+                                    className="cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all flex flex-col items-center text-center"
                                 >
                                     <div className="relative aspect-square mb-2.5 overflow-hidden rounded-full w-24 h-24 ring-2 ring-primary/10">
                                         <img
@@ -335,7 +335,7 @@ const SearchPage: React.FC = () => {
                                 <div
                                     key={playlist.id}
                                     onClick={() => navigate(`/playlists/${playlist.id}`)}
-                                    className="cursor-pointer group bg-white/5 hover:bg-white/10 p-3 rounded-2xl border border-white/5 hover:border-primary/40 transition-all"
+                                    className="cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all"
                                 >
                                     <div className="relative aspect-square mb-2.5 overflow-hidden rounded-xl">
                                         <img
@@ -344,8 +344,8 @@ const SearchPage: React.FC = () => {
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                         />
                                     </div>
-                                    <p className="text-xs font-bold text-white truncate">{decodeHtmlEntities(playlist.name)}</p>
-                                    <p className="text-[10px] text-gray-400 truncate mt-0.5">Playlist</p>
+                                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{decodeHtmlEntities(playlist.name)}</p>
+                                    <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-0.5">Playlist</p>
                                 </div>
                             ))}
                         </motion.div>
