@@ -1335,6 +1335,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 nativeDurationRef.current = duration;
                 nativePositionRef.current = position;
                 publishPlaybackPosition({ songId: state.mediaId, position, duration, playbackRate: playbackSpeed }, false);
+                recordListeningPosition(position, duration, playbackSpeed, 5);
             } catch (error) {
                 console.warn('[Player] Could not read Media3 playback position:', error);
             } finally {
@@ -1348,6 +1349,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             // A delayed STATE_ENDED callback from the previous item must not
             // advance or pause the newly selected Redux track.
             if (!isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
+            endListeningSession('completed');
             if (sleepTimerMode === 'endOfTrack') {
                 dispatchPauseWithTrace('Player pauseMusic dispatch site');
                 dispatch(setSleepTimer(null));
