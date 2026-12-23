@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { MdOutlineArrowBackIos, MdOutlineArrowForwardIos } from 'react-icons/md';
 import AlbumItem from './AlbumItem';
-import { ListeningSource } from '../services/listeningEventStore';
+import type { ListeningSource } from '../services/listeningEventStore';
 
 interface SliderProps {
     data: any[];
