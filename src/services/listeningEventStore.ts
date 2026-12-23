@@ -116,7 +116,8 @@ const persistSession = async (event: StoredListeningSession): Promise<void> => {
 };
 
 export const hasPlayedSongBefore = (events: StoredListeningSession[], songId: string): boolean =>
-    events.some((event) => event.songId === songId && event.eventType === 'listening_session' && event.durationPlayedSeconds > 0);
+    events.some((event) => event.songId === songId && event.eventType === 'listening_session' && event.durationPlayedSeconds > 0 &&
+        ['completed', 'skipped', 'track_changed'].includes(event.endReason || ''));
 
 /** Average playback speed weighted by media time, so analytics can recover real listening time. */
 export const getEffectivePlaybackSpeed = (mediaSeconds: number, realSeconds: number): number =>
