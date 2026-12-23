@@ -124,7 +124,7 @@ const DailyMix: React.FC = () => {
             variants={itemVariants}
             className="mb-8 sm:mb-12"
         >
-            <Slider data={dailyMix} title="Made For You · Daily Mix" />
+            <Slider data={dailyMix} title="Made For You · Daily Mix" source="daily_mix" />
         </motion.div>
     );
 };
