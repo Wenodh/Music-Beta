@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getEffectivePlaybackSpeed, getListenedPositionDelta, hasPlayedSongBefore } from './listeningEventStore';
+import { consumeListeningAttribution, getEffectivePlaybackSpeed, getListenedPositionDelta, hasPlayedSongBefore, setNextListeningAttribution } from './listeningEventStore';
 
 describe('getListenedPositionDelta', () => {
     it('counts forward playback position changes', () => {
@@ -35,9 +35,11 @@ describe('getEffectivePlaybackSpeed', () => {
 
 describe('hasPlayedSongBefore', () => {
     const events = [
-        { songId: 'track-1', eventType: 'listening_session', durationPlayedSeconds: 42 },
+        { songId: 'track-1', eventType: 'listening_session', durationPlayedSeconds: 42, endReason: 'completed' },
         { songId: 'track-2', eventType: 'favorite_added', durationPlayedSeconds: 0 },
-        { songId: 'track-3', eventType: 'listening_session', durationPlayedSeconds: 0 },
+        { songId: 'track-3', eventType: 'listening_session', durationPlayedSeconds: 0, endReason: 'completed' },
+        { songId: 'track-4', eventType: 'listening_session', durationPlayedSeconds: 42, endReason: 'paused' },
+        { songId: 'track-5', eventType: 'listening_session', durationPlayedSeconds: 42, endReason: 'interrupted' },
     ] as any[];
 
     it('recognises a track listened to in a previous app session', () => {
@@ -47,5 +49,16 @@ describe('hasPlayedSongBefore', () => {
     it('does not treat favourites or zero-duration sessions as previous listens', () => {
         expect(hasPlayedSongBefore(events, 'track-2')).toBe(false);
         expect(hasPlayedSongBefore(events, 'track-3')).toBe(false);
+        expect(hasPlayedSongBefore(events, 'track-4')).toBe(false);
+        expect(hasPlayedSongBefore(events, 'track-5')).toBe(false);
+    });
+});
+
+
+describe('listening attribution', () => {
+    it('consumes source and intent once so they cannot leak into the next track', () => {
+        setNextListeningAttribution('search', 'intentional');
+        expect(consumeListeningAttribution()).toEqual({ source: 'search', intent: 'intentional' });
+        expect(consumeListeningAttribution()).toEqual({ source: 'unknown', intent: 'unknown' });
     });
 });
