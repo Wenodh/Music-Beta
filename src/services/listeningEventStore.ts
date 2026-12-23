@@ -24,6 +24,7 @@ const DB_NAME = 'vibeon_listening_analytics';
 const DB_VERSION = 1;
 const STORE_NAME = 'sessions';
 const FLUSH_INTERVAL_SECONDS = 10;
+const MAX_STORED_EVENTS = 5000;
 
 interface ActiveSession {
     event: StoredListeningSession;
@@ -78,7 +79,22 @@ const persistSession = async (event: StoredListeningSession): Promise<void> => {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
         const transaction = db.transaction(STORE_NAME, 'readwrite');
-        transaction.objectStore(STORE_NAME).put(event);
+        const store = transaction.objectStore(STORE_NAME);
+        store.put(event);
+        const countRequest = store.count();
+        countRequest.onsuccess = () => {
+            const overflow = countRequest.result - MAX_STORED_EVENTS;
+            if (overflow <= 0) return;
+            let removed = 0;
+            const cursorRequest = store.index('timestamp').openCursor();
+            cursorRequest.onsuccess = () => {
+                const cursor = cursorRequest.result;
+                if (!cursor || removed >= overflow) return;
+                cursor.delete();
+                removed += 1;
+                cursor.continue();
+            };
+        };
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error || new Error('Unable to persist listening session'));
         transaction.onabort = () => reject(transaction.error || new Error('Listening session write was aborted'));
