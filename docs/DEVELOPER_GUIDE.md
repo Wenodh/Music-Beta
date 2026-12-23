@@ -399,3 +399,28 @@ Vibe On Phase 2 establishes a complete social music experience across profiles, 
 * `uploadSettings` and `fetchSettings` now reject their async thunks when Supabase operations fail. Callers must inspect the thunk result or use `.unwrap()` when a dependent operation must wait for success; do not treat a rejected sync as successful.
 * The `send-push-notification` Supabase Edge Function is intentionally fail-closed and returns HTTP `501 not_implemented` until authenticated sender/recipient authorization, subscription lookup, actual Web Push delivery, and idempotency are implemented. It must not report a notification as delivered when no transport has run. In-app notifications remain the fallback.
 * Download attempts have a bounded 120-second timeout. Timed-out attempts enter the existing bounded retry policy; user cancellation remains distinct from a timeout.
+
+
+## 🎧 Recommendations & Home Discovery
+
+The current Home discovery UI is implemented in `src/components/HomeRecommendationSections.tsx` and mounted by `MainSection.tsx`. It reuses the existing feed requests and `Slider` component; it does not add a new route or recommendation backend.
+
+### Current implementation
+
+* **Daily Mix** (`DailyMix.tsx`): requests suggestions for up to three recent tracks, deduplicates provider IDs, filters the latest 20 recently played tracks and ranks candidates by the number of seed responses that contain them. Ties retain provider order; the old random shuffle has been removed.
+* **Discover Weekly**: presents the latest-song feed, falling back to trending songs, excluding tracks in recent history.
+* **Because You Like**: matches primary artist names from recent history against the existing latest and trending feeds. This is a conservative metadata heuristic, not audio similarity.
+* **Your Vibe Right Now**: reuses existing Chill, Meditation and Workout playlist feeds.
+* **Player Song Radio**: existing per-song suggestions, one-hour Redux cache and automatic queue replenishment remain unchanged.
+
+The new sections are conditional: no empty section is rendered when a feed has no usable items. The first release does not add analytics collection, new Supabase tables, a cloud taste profile, paid services or ML dependencies.
+
+### Design constraints
+
+* Keep recommendation requests cancellable and non-blocking; playback must not depend on recommendation availability.
+* Preserve `musicApiService` fallback, stale-cache and request-deduplication behaviour.
+* Do not assume provider responses contain genre, mood or audio-feature metadata.
+* Keep guest and authenticated profiles isolated when event-based personalisation is introduced. Any future cloud event store requires explicit user ownership, RLS and idempotent client event IDs.
+* Separate candidate generation, ranking and diversity as the system evolves; do not couple recommendation UI to the audio engine.
+
+See [RECOMMENDATIONS.md](./RECOMMENDATIONS.md) for the current behaviour, privacy boundaries, planned rollout and engineering acceptance criteria.
