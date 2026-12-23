@@ -132,7 +132,7 @@ The Home screen brings together music discovery based on your listening and the 
 * **Because You Like**: When listening history is available, Home surfaces tracks from artists you've recently played.
 * **Your Vibe Right Now**: Browse Chill, Meditation and Workout playlists when those feeds are enabled; otherwise Home uses the regular top-playlists feed.
 
-Sections appear only when their source has content. New listeners can still discover fresh or trending tracks and mood playlists; artist-based suggestions become available as listening history builds.
+Sections appear only when their source has content. New listeners can still discover fresh or trending tracks and popular playlists; artist-based suggestions become available as listening history builds.
 
 **Player Song Radio** continues to provide track-based suggestions and can automatically replenish the queue when enabled.
 
