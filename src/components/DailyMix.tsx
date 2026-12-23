@@ -46,10 +46,13 @@ const DailyMix: React.FC = () => {
                         const tracks = payload?.data?.results || payload?.data?.songs ||
                             payload?.results || payload?.songs || (Array.isArray(payload?.data) ? payload.data : []);
                         if (!Array.isArray(tracks)) return;
+                        const seenInSeed = new Set<string>();
 
                         tracks.forEach((track: any) => {
                             if (!track?.id) return;
                             const id = String(track.id);
+                            if (seenInSeed.has(id)) return;
+                            seenInSeed.add(id);
                             const existing = candidates.get(id);
                             if (existing) {
                                 existing.seedMatches += 1;
