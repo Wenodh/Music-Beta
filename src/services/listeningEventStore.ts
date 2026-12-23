@@ -102,6 +102,10 @@ const persistSession = async (event: StoredListeningSession): Promise<void> => {
     });
 };
 
+/** Average playback speed weighted by media time, so analytics can recover real listening time. */
+export const getEffectivePlaybackSpeed = (mediaSeconds: number, realSeconds: number): number =>
+    mediaSeconds > 0 && realSeconds > 0 ? mediaSeconds / realSeconds : 1;
+
 /** Ignore seek jumps, backwards seeks, and stale position callbacks. */
 export const getListenedPositionDelta = (previous: number | null, current: number, maxDelta = 5): number => {
     if (previous === null || !Number.isFinite(previous) || !Number.isFinite(current)) return 0;
@@ -164,7 +168,7 @@ export const recordListeningPosition = (
         session.event.durationPlayedSeconds += delta;
         session.effectiveListeningSeconds += delta / safePlaybackSpeed;
         // Preserve accurate real-time listening totals when playback speed changes mid-session.
-        session.event.playbackSpeed = session.event.durationPlayedSeconds / session.effectiveListeningSeconds;
+        session.event.playbackSpeed = getEffectivePlaybackSpeed(session.event.durationPlayedSeconds, session.effectiveListeningSeconds);
     }
 
     if (Number.isFinite(duration) && duration > 0) {
