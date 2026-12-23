@@ -2,7 +2,7 @@
 -- Guest sessions remain device-local and are never inserted into this table.
 CREATE TABLE IF NOT EXISTS public.listening_events (
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-    event_id UUID NOT NULL,
+    event_id TEXT NOT NULL,
     event_type TEXT NOT NULL CHECK (event_type IN ('listening_session', 'favorite_added')),
     song_id TEXT NOT NULL,
     song_name TEXT NOT NULL,
