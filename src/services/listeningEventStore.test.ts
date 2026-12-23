@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consumeListeningAttribution, getEffectivePlaybackSpeed, getListenedPositionDelta, hasPlayedSongBefore, setNextListeningAttribution } from './listeningEventStore';
+import { belongsToListeningAccount, consumeListeningAttribution, getEffectivePlaybackSpeed, getListenedPositionDelta, hasPlayedSongBefore, setNextListeningAttribution } from './listeningEventStore';
 
 describe('getListenedPositionDelta', () => {
     it('counts forward playback position changes', () => {
@@ -60,5 +60,20 @@ describe('listening attribution', () => {
         setNextListeningAttribution('search', 'intentional');
         expect(consumeListeningAttribution()).toEqual({ source: 'search', intent: 'intentional' });
         expect(consumeListeningAttribution()).toEqual({ source: 'unknown', intent: 'unknown' });
+    });
+});
+
+
+describe('listening event account isolation', () => {
+    const event = { ownerUserId: 'account-a' } as any;
+
+    it('allows syncing only to the account that owned the event at creation', () => {
+        expect(belongsToListeningAccount(event, 'account-a')).toBe(true);
+        expect(belongsToListeningAccount(event, 'account-b')).toBe(false);
+        expect(belongsToListeningAccount(event, null)).toBe(false);
+    });
+
+    it('keeps events created as a guest local after a later sign-in', () => {
+        expect(belongsToListeningAccount({} as any, 'account-a')).toBe(false);
     });
 });
