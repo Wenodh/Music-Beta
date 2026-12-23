@@ -197,7 +197,8 @@ src/lib/portability/
 ├── docs/                       # Official Guides & Audit Reports
 │   ├── audits/                 # Current Performance Audits
 │   ├── USER_GUIDE.md           # End-User Guide
-│   └── DEVELOPER_GUIDE.md      # Developer Technical Reference (This File)
+│   ├── DEVELOPER_GUIDE.md      # Developer Technical Reference
+│   └── RECOMMENDATIONS.md      # Recommendation behaviour and rollout guide
 ├── public/                     # Static Client Resources & PWA Icons
 ├── src/                        # React Application Source
 │   ├── components/             # Reusable UI Elements, Overlays, Modals
