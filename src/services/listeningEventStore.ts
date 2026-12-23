@@ -1,4 +1,5 @@
 import type { Song } from '../types/music';
+import { supabase } from '../lib/supabase';
 
 export type ListeningEndReason = 'paused' | 'track_changed' | 'completed' | 'interrupted' | 'skipped' | 'unknown';
 export type ListeningSource = 'home' | 'daily_mix' | 'search' | 'queue' | 'library' | 'radio' | 'unknown';
@@ -20,6 +21,9 @@ export interface StoredListeningSession {
     source: ListeningSource;
     intent: ListeningIntent;
     endReason?: ListeningEndReason;
+    /** Set only when the event was created during this authenticated account session. */
+    ownerUserId?: string;
+    cloudSyncedAt?: number;
 }
 
 const DB_NAME = 'vibeon_listening_analytics';
@@ -133,7 +137,9 @@ export const getListenedPositionDelta = (previous: number | null, current: numbe
 };
 
 const persistSafely = (event: StoredListeningSession): void => {
-    void persistSession(event).catch((error) => {
+    void persistSession(event).then(() => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('vibeon:listening-event-persisted'));
+    }).catch((error) => {
         // Analytics is best-effort and must never interrupt playback.
         console.warn('[ListeningAnalytics] Local persistence unavailable:', error);
     });
@@ -178,6 +184,16 @@ export const startListeningSession = (
 
     activeSession = { event, lastPosition: null, lastPersistedDuration: 0, effectiveListeningSeconds: 0 };
     persistSafely(event);
+    // Bind the event to the account active at creation time. A guest event is
+    // never retroactively uploaded after a later sign-in on a shared device.
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session?.user || !event.ownerUserId) {
+            if (!session?.user) return;
+        }
+        event.ownerUserId = session.user.id;
+        if (activeSession?.event.id === event.id) activeSession.event.ownerUserId = session.user.id;
+        persistSafely({ ...event });
+    }).catch(() => undefined);
 
     // Hydrate replay history from previous app launches without delaying playback.
     void hasPreviousListeningSession(event.songId).then((wasPlayedBefore) => {
@@ -234,7 +250,7 @@ export const recordFavoriteInteraction = (song: Song): void => {
     const imageUrl = typeof song.image === 'string'
         ? song.image
         : song.image?.[song.image.length - 1]?.url;
-    persistSafely({
+    const event: StoredListeningSession = {
         id: `favorite-${createId()}`,
         songId: String(song.id),
         songName: song.name || song.title || 'Unknown track',
@@ -248,7 +264,13 @@ export const recordFavoriteInteraction = (song: Song): void => {
         eventType: 'favorite_added',
         source: 'unknown',
         intent: 'intentional',
-    });
+    };
+    persistSafely(event);
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session?.user) return;
+        event.ownerUserId = session.user.id;
+        persistSafely({ ...event });
+    }).catch(() => undefined);
 };
 
 export const getStoredListeningSessions = async (): Promise<StoredListeningSession[]> => {
@@ -271,5 +293,26 @@ export const getStoredFavoriteInteractions = async (): Promise<StoredListeningSe
                 .sort((a, b) => b.timestamp - a.timestamp)
         );
         request.onerror = () => reject(request.error || new Error('Unable to read favorite interactions'));
+    });
+};
+
+
+/** Mark successfully uploaded events so reconnects do not resend the full local history. */
+export const markListeningEventsSynced = async (eventIds: string[], userId: string, syncedAt: number): Promise<void> => {
+    if (eventIds.length === 0) return;
+    const db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, 'readwrite');
+        const store = transaction.objectStore(STORE_NAME);
+        eventIds.forEach((id) => {
+            const request = store.get(id);
+            request.onsuccess = () => {
+                const event = request.result as StoredListeningSession | undefined;
+                if (event?.ownerUserId === userId) store.put({ ...event, cloudSyncedAt: syncedAt });
+            };
+        });
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error || new Error('Unable to mark listening events as synced'));
+        transaction.onabort = () => reject(transaction.error || new Error('Listening event sync marker write was aborted'));
     });
 };
