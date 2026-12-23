@@ -46,6 +46,9 @@ let activeAnalyticsUserId: string | null = null;
 export const setListeningAnalyticsUserId = (userId: string | null): void => {
     activeAnalyticsUserId = userId;
 };
+
+export const belongsToListeningAccount = (event: StoredListeningSession, userId: string | null): boolean =>
+    Boolean(userId && event.ownerUserId === userId);
 const playedSongIdsThisRuntime = new Set<string>();
 let pendingAttribution: { source: ListeningSource; intent: ListeningIntent; createdAt: number } = { source: 'unknown', intent: 'unknown', createdAt: 0 };
 
