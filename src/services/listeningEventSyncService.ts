@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { getStoredListeningSessions, getStoredFavoriteInteractions, markListeningEventsSynced, type StoredListeningSession } from './listeningEventStore';
+import { belongsToListeningAccount, getStoredListeningSessions, getStoredFavoriteInteractions, markListeningEventsSynced, type StoredListeningSession } from './listeningEventStore';
 
 const BATCH_SIZE = 100;
 let activeUserId: string | null = null;
@@ -36,7 +36,7 @@ const performSync = async (userId: string): Promise<void> => {
         getStoredFavoriteInteractions(),
     ]);
     const pending = [...sessions, ...favorites].filter(
-        (event) => event.ownerUserId === userId && !event.cloudSyncedAt
+        (event) => belongsToListeningAccount(event, userId) && !event.cloudSyncedAt
     );
 
     for (let offset = 0; offset < pending.length; offset += BATCH_SIZE) {
