@@ -33,7 +33,7 @@ Future event-based personalisation must keep guest and signed-in profiles isolat
 
 ## Planned evolution
 
-1. Add reliable source/intent attribution at playback entry points, plus explicit replay and favourite interaction events; the first local session recorder currently labels source/intent as unknown.
+1. Add reliable source/intent attribution at playback entry points and cross-session replay detection; local favourite events and in-runtime replay flags are now recorded, while source/intent remain `unknown`.
 2. Persist guest events locally and sync authenticated events with idempotent client event IDs and strict Supabase RLS.
 3. Build a confidence-aware taste profile using listening behaviour, favourites, history and available metadata.
 4. Separate candidate generation, ranking and diversity; use freshness and exploration without allowing popularity to dominate.
