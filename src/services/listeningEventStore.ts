@@ -1,6 +1,6 @@
 import type { Song } from '../types/music';
 
-export type ListeningEndReason = 'paused' | 'track_changed' | 'completed' | 'interrupted' | 'unknown';
+export type ListeningEndReason = 'paused' | 'track_changed' | 'completed' | 'interrupted' | 'skipped' | 'unknown';
 
 export interface StoredListeningSession {
     id: string;
