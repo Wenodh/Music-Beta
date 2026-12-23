@@ -8,6 +8,7 @@ interface HomeRecommendationSectionsProps {
     chillPlaylists: any[];
     meditationPlaylists: any[];
     workoutPlaylists: any[];
+    fallbackPlaylists: any[];
 }
 
 const getArtistName = (song: any): string => {
@@ -22,6 +23,7 @@ const HomeRecommendationSections: React.FC<HomeRecommendationSectionsProps> = ({
     chillPlaylists,
     meditationPlaylists,
     workoutPlaylists,
+    fallbackPlaylists,
 }) => {
     const recentIds = new Set(recentlyPlayed.map(song => String(song?.id)));
     const freshCandidates = (latestSongs.length ? latestSongs : trendingSongs)
@@ -41,13 +43,15 @@ const HomeRecommendationSections: React.FC<HomeRecommendationSectionsProps> = ({
         .filter((song, index, songs) => songs.findIndex(item => String(item.id) === String(song.id)) === index)
         .slice(0, 24);
 
-    const vibePlaylists = [
+    const moodPlaylists = [
         ...chillPlaylists.slice(0, 4),
         ...meditationPlaylists.slice(0, 4),
         ...workoutPlaylists.slice(0, 4),
-    ].filter((item, index, items) =>
-        item?.id && items.findIndex(candidate => String(candidate.id) === String(item.id)) === index
-    );
+    ];
+    const vibePlaylists = (moodPlaylists.length ? moodPlaylists : fallbackPlaylists.slice(0, 8))
+        .filter((item, index, items) =>
+            item?.id && items.findIndex(candidate => String(candidate.id) === String(item.id)) === index
+        );
 
     return (
         <section className="mb-8 sm:mb-12 space-y-2" aria-label="Personalised music discovery">
