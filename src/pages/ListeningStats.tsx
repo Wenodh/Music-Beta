@@ -79,7 +79,7 @@ const ListeningStats: React.FC = () => {
                             <span>Listening Time</span>
                         </div>
                         <p className="text-2xl md:text-3xl font-black">{formatDuration(stats.totalListeningTimeSeconds)}</p>
-                        <p className="text-[10px] text-gray-400 mt-1">Factoring in playback speed</p>
+                        <p className="text-[10px] text-gray-600 dark:text-gray-400 mt-1">Factoring in playback speed</p>
                     </div>
 
                     <div className="p-5 rounded-2xl bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 shadow-sm flex flex-col justify-between">
@@ -88,7 +88,7 @@ const ListeningStats: React.FC = () => {
                             <span>Songs Played</span>
                         </div>
                         <p className="text-2xl md:text-3xl font-black">{stats.totalTracksPlayed}</p>
-                        <p className="text-[10px] text-gray-400 mt-1">Across selected range</p>
+                        <p className="text-[10px] text-gray-600 dark:text-gray-400 mt-1">Across selected range</p>
                     </div>
 
                     <div className="col-span-2 md:col-span-1 p-5 rounded-2xl bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 shadow-sm flex flex-col justify-between">
@@ -97,7 +97,7 @@ const ListeningStats: React.FC = () => {
                             <span>Library Favorites</span>
                         </div>
                         <p className="text-2xl md:text-3xl font-black">{favorites.length}</p>
-                        <p className="text-[10px] text-gray-400 mt-1">Liked tracks</p>
+                        <p className="text-[10px] text-gray-600 dark:text-gray-400 mt-1">Liked tracks</p>
                     </div>
                 </div>
 
@@ -107,18 +107,18 @@ const ListeningStats: React.FC = () => {
                     <div className="p-6 rounded-3xl bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10">
                         <h2 className="text-lg font-bold mb-4">Top Tracks</h2>
                         {stats.topTracks.length === 0 ? (
-                            <p className="text-xs text-gray-400">No tracks played in this period.</p>
+                            <p className="text-xs text-gray-600 dark:text-gray-400">No tracks played in this period.</p>
                         ) : (
                             <div className="space-y-3">
                                 {stats.topTracks.slice(0, 5).map((track, idx) => (
                                     <div key={track.songId} className="flex items-center gap-3">
-                                        <span className="text-xs font-bold text-gray-400 w-4">{idx + 1}</span>
+                                        <span className="text-xs font-bold text-gray-600 dark:text-gray-400 w-4">{idx + 1}</span>
                                         {track.image && (
                                             <img src={track.image} alt="" className="w-10 h-10 rounded-lg object-cover" />
                                         )}
                                         <div className="flex-1 min-w-0">
                                             <p className="text-xs font-bold truncate">{track.name}</p>
-                                            <p className="text-[10px] text-gray-400 truncate">{track.artist}</p>
+                                            <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate">{track.artist}</p>
                                         </div>
                                         <span className="text-[10px] font-bold text-primary">{track.count} plays</span>
                                     </div>
@@ -131,13 +131,13 @@ const ListeningStats: React.FC = () => {
                     <div className="p-6 rounded-3xl bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10">
                         <h2 className="text-lg font-bold mb-4">Top Artists</h2>
                         {stats.topArtists.length === 0 ? (
-                            <p className="text-xs text-gray-400">No artist data for this period.</p>
+                            <p className="text-xs text-gray-600 dark:text-gray-400">No artist data for this period.</p>
                         ) : (
                             <div className="space-y-3">
                                 {stats.topArtists.slice(0, 5).map((artist, idx) => (
                                     <div key={artist.artist} className="flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                                         <div className="flex items-center gap-3">
-                                            <span className="text-xs font-bold text-gray-400 w-4">{idx + 1}</span>
+                                            <span className="text-xs font-bold text-gray-600 dark:text-gray-400 w-4">{idx + 1}</span>
                                             <span className="text-xs font-bold capitalize">{artist.artist}</span>
                                         </div>
                                         <span className="text-[10px] font-bold text-gray-500">{artist.count} plays</span>

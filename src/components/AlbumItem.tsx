@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAppDispatch } from '../hooks/redux';
 import { playMusic } from '../features/musicplayer/musicPlayerSlice';
+import { setNextListeningAttribution, type ListeningSource } from '../services/listeningEventStore';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 
 interface AlbumItemProps {
@@ -12,15 +13,17 @@ interface AlbumItemProps {
     artists?: string;
     type?: string;
     data?: any;
+    source?: ListeningSource;
 }
 
 const AlbumItem: React.FC<AlbumItemProps> = React.memo((props) => {
-    const { id, image, name, artists, type, data } = props;
+    const { id, image, name, artists, type, data, source = 'home' } = props;
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
 
     const handleClick = () => {
         if ((type === 'song' || data?.type === 'song') && data) {
+            setNextListeningAttribution(source, 'intentional');
             dispatch(playMusic(data));
             return;
         }

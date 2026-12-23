@@ -63,7 +63,7 @@ import { classifyMediaError, recordPlaybackDiagnostic } from '../services/playba
 import { acquirePlaybackOwnership } from '../services/playbackCoordinator';
 import { recoverPlaybackAfterLifecycle } from '../services/playbackLifecycle';
 import { showToast } from '../features/ui/uiSlice';
-import { endListeningSession, recordFavoriteInteraction, recordListeningPosition, startListeningSession } from '../services/listeningEventStore';
+import { consumeListeningAttribution, endListeningSession, recordFavoriteInteraction, recordListeningPosition, setNextListeningAttribution, startListeningSession } from '../services/listeningEventStore';
 
 const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const dispatch = useAppDispatch();
@@ -147,6 +147,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const analyticsSongIdRef = useRef<string | null>(null);
     useEffect(() => {
         if (!isPlaying || !currentSong) {
+            consumeListeningAttribution();
             endListeningSession('paused');
             analyticsSongIdRef.current = null;
             return;
@@ -546,7 +547,10 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     }, [preferredQuality, revokeAudioBlob, revokePreloadBlob]);
 
     const playNextInQueue = useCallback((isManual = true) => {
-        if (isManual) endListeningSession('skipped');
+        if (isManual) {
+            setNextListeningAttribution('queue', 'intentional');
+            endListeningSession('skipped');
+        }
         if (!isManual && repeatMode === 'one') {
             const activeAudio = getActiveAudio();
             activeAudio.currentTime = 0;

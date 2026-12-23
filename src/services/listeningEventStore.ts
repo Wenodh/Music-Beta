@@ -1,6 +1,8 @@
 import type { Song } from '../types/music';
 
 export type ListeningEndReason = 'paused' | 'track_changed' | 'completed' | 'interrupted' | 'skipped' | 'unknown';
+export type ListeningSource = 'home' | 'daily_mix' | 'search' | 'queue' | 'library' | 'radio' | 'unknown';
+export type ListeningIntent = 'intentional' | 'autoplay' | 'unknown';
 
 export interface StoredListeningSession {
     id: string;
@@ -15,8 +17,8 @@ export interface StoredListeningSession {
     timestamp: number;
     eventType: 'listening_session' | 'favorite_added';
     isReplay?: boolean;
-    source: 'unknown';
-    intent: 'unknown' | 'intentional';
+    source: ListeningSource;
+    intent: ListeningIntent;
     endReason?: ListeningEndReason;
 }
 
@@ -36,6 +38,19 @@ interface ActiveSession {
 let databasePromise: Promise<IDBDatabase> | null = null;
 let activeSession: ActiveSession | null = null;
 const playedSongIdsThisRuntime = new Set<string>();
+let pendingAttribution: { source: ListeningSource; intent: ListeningIntent; createdAt: number } = { source: 'unknown', intent: 'unknown', createdAt: 0 };
+
+export const setNextListeningAttribution = (source: ListeningSource, intent: ListeningIntent = 'intentional'): void => {
+    pendingAttribution = { source, intent, createdAt: Date.now() };
+};
+
+export const consumeListeningAttribution = (): { source: ListeningSource; intent: ListeningIntent } => {
+    const attribution = Date.now() - pendingAttribution.createdAt <= 15_000
+        ? { source: pendingAttribution.source, intent: pendingAttribution.intent }
+        : { source: 'unknown' as const, intent: 'unknown' as const };
+    pendingAttribution = { source: 'unknown', intent: 'unknown', createdAt: 0 };
+    return attribution;
+};
 
 const createId = (): string => {
     if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -102,6 +117,10 @@ const persistSession = async (event: StoredListeningSession): Promise<void> => {
     });
 };
 
+export const hasPlayedSongBefore = (events: StoredListeningSession[], songId: string): boolean =>
+    events.some((event) => event.songId === songId && event.eventType === 'listening_session' && event.durationPlayedSeconds > 0 &&
+        ['completed', 'skipped', 'track_changed'].includes(event.endReason || ''));
+
 /** Average playback speed weighted by media time, so analytics can recover real listening time. */
 export const getEffectivePlaybackSpeed = (mediaSeconds: number, realSeconds: number): number =>
     mediaSeconds > 0 && realSeconds > 0 ? mediaSeconds / realSeconds : 1;
@@ -120,9 +139,19 @@ const persistSafely = (event: StoredListeningSession): void => {
     });
 };
 
+const hasPreviousListeningSession = async (songId: string): Promise<boolean> => {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+        const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).index('songId').getAll(songId);
+        request.onsuccess = () => resolve(hasPlayedSongBefore(request.result as StoredListeningSession[], songId));
+        request.onerror = () => reject(request.error || new Error('Unable to check previous listening sessions'));
+    });
+};
+
 export const startListeningSession = (
     song: Song,
-    playbackSpeed = 1
+    playbackSpeed = 1,
+    attribution: { source: ListeningSource; intent: ListeningIntent } = consumeListeningAttribution()
 ): void => {
     if (activeSession) endListeningSession('track_changed');
 
@@ -143,13 +172,22 @@ export const startListeningSession = (
         timestamp: Date.now(),
         eventType: 'listening_session',
         isReplay: playedSongIdsThisRuntime.has(String(song.id)),
-        // Source/intent remain unknown until playback entry points carry explicit metadata.
-        source: 'unknown',
-        intent: 'unknown',
+        source: attribution.source,
+        intent: attribution.intent,
     };
 
     activeSession = { event, lastPosition: null, lastPersistedDuration: 0, effectiveListeningSeconds: 0 };
     persistSafely(event);
+
+    // Hydrate replay history from previous app launches without delaying playback.
+    void hasPreviousListeningSession(event.songId).then((wasPlayedBefore) => {
+        if (!wasPlayedBefore || event.isReplay) return;
+        event.isReplay = true;
+        if (activeSession?.event.id === event.id) activeSession.event.isReplay = true;
+        persistSafely({ ...event });
+    }).catch((error) => {
+        console.warn('[ListeningAnalytics] Could not hydrate replay history:', error);
+    });
 };
 
 export const recordListeningPosition = (

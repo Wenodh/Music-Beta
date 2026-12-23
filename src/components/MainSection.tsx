@@ -279,8 +279,8 @@ const MainSection: React.FC = () => {
                 <div className="w-16 h-16 bg-red-500/10 text-red-400 rounded-full flex items-center justify-center mb-4">
                     <IoRefreshOutline size={32} />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">Music Feed Unavailable</h3>
-                <p className="text-xs text-gray-400 max-w-sm mb-6">{fetchError}</p>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Music Feed Unavailable</h3>
+                <p className="text-xs text-gray-600 dark:text-gray-400 max-w-sm mb-6">{fetchError}</p>
                 <button
                     onClick={() => setRetryTrigger(prev => prev + 1)}
                     className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-red-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-95"

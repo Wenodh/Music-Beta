@@ -4,6 +4,7 @@ import { reorderQueue, removeFromQueue, playMusic, clearQueue, playNextInQueue }
 import { motion, Reorder, AnimatePresence, useDragControls } from 'framer-motion';
 import { IoReorderThreeOutline, IoTrashOutline, IoPlayForwardOutline } from 'react-icons/io5';
 import { Song } from '../types/music';
+import { setNextListeningAttribution } from '../services/listeningEventStore';
 
 interface QueueItemProps {
     song: Song;
@@ -103,7 +104,7 @@ export const QueueContent: React.FC = () => {
                             key={song.id}
                             song={song}
                             isActive={currentSong?.id === song.id}
-                            onPlay={(s) => dispatch(playMusic(s))}
+                            onPlay={(s) => { setNextListeningAttribution('queue', 'intentional'); dispatch(playMusic(s)); }}
                             onRemove={(id) => dispatch(removeFromQueue(id))}
                         />
                     ))}
@@ -127,7 +128,7 @@ export const QueueContent: React.FC = () => {
                         <div
                             key={song.id}
                             className="flex items-center gap-3 p-2 rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 mb-1 group"
-                            onClick={() => dispatch(playMusic(song))}
+                            onClick={() => { setNextListeningAttribution('queue', 'intentional'); dispatch(playMusic(song)); }}
                         >
                             <img
                                 src={Array.isArray(song.image) ? song.image[song.image.length - 1]?.url : song.image}
