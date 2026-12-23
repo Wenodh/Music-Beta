@@ -115,6 +115,9 @@ const persistSession = async (event: StoredListeningSession): Promise<void> => {
     });
 };
 
+export const hasPlayedSongBefore = (events: StoredListeningSession[], songId: string): boolean =>
+    events.some((event) => event.songId === songId && event.eventType === 'listening_session' && event.durationPlayedSeconds > 0);
+
 /** Average playback speed weighted by media time, so analytics can recover real listening time. */
 export const getEffectivePlaybackSpeed = (mediaSeconds: number, realSeconds: number): number =>
     mediaSeconds > 0 && realSeconds > 0 ? mediaSeconds / realSeconds : 1;
@@ -137,9 +140,7 @@ const hasPreviousListeningSession = async (songId: string): Promise<boolean> => 
     const db = await openDatabase();
     return new Promise((resolve, reject) => {
         const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).index('songId').getAll(songId);
-        request.onsuccess = () => resolve((request.result as StoredListeningSession[]).some(
-            (event) => event.eventType === 'listening_session' && event.durationPlayedSeconds > 0
-        ));
+        request.onsuccess = () => resolve(hasPlayedSongBefore(request.result as StoredListeningSession[], songId));
         request.onerror = () => reject(request.error || new Error('Unable to check previous listening sessions'));
     });
 };
