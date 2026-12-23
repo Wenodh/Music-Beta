@@ -16,7 +16,7 @@ export interface StoredListeningSession {
     eventType: 'listening_session' | 'favorite_added';
     isReplay?: boolean;
     source: 'unknown';
-    intent: 'unknown';
+    intent: 'unknown' | 'intentional';
     endReason?: ListeningEndReason;
 }
 
@@ -127,7 +127,6 @@ export const startListeningSession = (
         intent: 'unknown',
     };
 
-    playedSongIdsThisRuntime.add(String(song.id));
     activeSession = { event, lastPosition: null, lastPersistedDuration: 0 };
     persistSafely(event);
 };
@@ -162,6 +161,9 @@ export const endListeningSession = (reason: ListeningEndReason = 'unknown'): voi
     const session = activeSession;
     activeSession = null;
     session.event.endReason = reason;
+    if (reason === 'completed' || reason === 'skipped' || reason === 'track_changed') {
+        playedSongIdsThisRuntime.add(session.event.songId);
+    }
     persistSafely({ ...session.event });
 };
 
