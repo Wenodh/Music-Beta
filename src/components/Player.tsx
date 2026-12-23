@@ -144,11 +144,21 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     playbackSpeedRef.current = playbackSpeed;
 
     // Session analytics is local and best-effort; it never participates in playback decisions.
+    const analyticsSongIdRef = useRef<string | null>(null);
     useEffect(() => {
-        if (!isPlaying || !currentSong) return;
+        if (!isPlaying || !currentSong) {
+            endListeningSession('paused');
+            analyticsSongIdRef.current = null;
+            return;
+        }
+        if (analyticsSongIdRef.current && analyticsSongIdRef.current !== currentSong.id) {
+            endListeningSession('track_changed');
+        }
         startListeningSession(currentSong, playbackSpeedRef.current);
-        return () => endListeningSession('paused');
+        analyticsSongIdRef.current = currentSong.id;
     }, [currentSong, isPlaying]);
+
+    useEffect(() => () => endListeningSession('interrupted'), []);
     const playbackChannelRef = useRef<BroadcastChannel | null>(null);
     const playbackTabIdRef = useRef(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const streamRecoveryRef = useRef<{ songId: string; attempts: number }>({ songId: '', attempts: 0 });
