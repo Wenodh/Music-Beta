@@ -64,6 +64,7 @@ import { acquirePlaybackOwnership } from '../services/playbackCoordinator';
 import { recoverPlaybackAfterLifecycle } from '../services/playbackLifecycle';
 import { showToast } from '../features/ui/uiSlice';
 import { consumeListeningAttribution, endListeningSession, recordFavoriteInteraction, recordListeningPosition, setNextListeningAttribution, startListeningSession } from '../services/listeningEventStore';
+import { getLocalTasteProfile, rankRecommendationCandidates } from '../services/recommendationTasteService';
 
 const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const dispatch = useAppDispatch();
@@ -145,6 +146,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
     // Session analytics is local and best-effort; it never participates in playback decisions.
     const analyticsSongIdRef = useRef<string | null>(null);
+    const radioQueuedSongIdsRef = useRef<Set<string>>(new Set());
     useEffect(() => {
         if (!isPlaying || !currentSong) {
             consumeListeningAttribution();
@@ -550,6 +552,12 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         if (isManual) {
             setNextListeningAttribution('queue', 'intentional');
             endListeningSession('skipped');
+        } else {
+            const currentIndex = songs.findIndex((song) => song.id === currentSongRef.current?.id);
+            const nextSong = currentIndex >= 0 ? songs[currentIndex + 1] : undefined;
+            if (nextSong && radioQueuedSongIdsRef.current.delete(String(nextSong.id))) {
+                setNextListeningAttribution('radio', 'autoplay');
+            }
         }
         if (!isManual && repeatMode === 'one') {
             const activeAudio = getActiveAudio();
@@ -693,29 +701,31 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             const isCacheValid = cached && (Date.now() - cached.timestamp < oneHour);
 
             const handleLoadedRecommendations = (songsList: Song[]) => {
-                // Ignore a late response from a track that is no longer selected;
-                // otherwise its radio suggestions could be appended to the new queue.
-                if (currentSongRef.current?.id !== currentSong.id) return;
-                dispatch(setRecommendations({ songId: currentSong.id, recommendations: songsList }));
+                // Ignore late responses and rank only after local listening evidence is available.
+                const applyProfile = (profile: Awaited<ReturnType<typeof getLocalTasteProfile>> | null) => {
+                    if (currentSongRef.current?.id !== currentSong.id) return;
+                    const rankedSongs = rankRecommendationCandidates(songsList, profile);
+                    dispatch(setRecommendations({ songId: currentSong.id, recommendations: rankedSongs }));
 
-                // Song Radio infinite auto-replenishment:
-                // If Song Radio is enabled and 1 or fewer songs remain in the queue,
-                // automatically enqueue up to 5 unplayed recommendations.
-                if (isSongRadioEnabled && songsList.length > 0) {
-                    const currentIndex = songs.findIndex((s) => s.id === currentSong.id);
-                    const remainingInQueue = currentIndex === -1 ? 0 : songs.length - 1 - currentIndex;
-
-                    if (remainingInQueue <= 1) {
-                        const existingIds = new Set(songs.map((s) => s.id));
-                        const kindredSongs = songsList
-                            .filter((s) => !existingIds.has(s.id))
-                            .slice(0, 5);
-
-                        kindredSongs.forEach((song) => {
-                            dispatch(addToQueue(song));
-                        });
+                    // Song Radio replenishment remains automatic, but its queued tracks
+                    // now carry explicit radio/autoplay attribution when actually played.
+                    if (isSongRadioEnabled && rankedSongs.length > 0) {
+                        const currentIndex = songs.findIndex((s) => s.id === currentSong.id);
+                        const remainingInQueue = currentIndex === -1 ? 0 : songs.length - 1 - currentIndex;
+                        if (remainingInQueue <= 1) {
+                            const existingIds = new Set(songs.map((s) => s.id));
+                            const kindredSongs = rankedSongs
+                                .filter((song) => !existingIds.has(song.id))
+                                .slice(0, 5);
+                            kindredSongs.forEach((song) => {
+                                radioQueuedSongIdsRef.current.add(String(song.id));
+                                dispatch(addToQueue(song));
+                            });
+                        }
                     }
-                }
+                };
+
+                void getLocalTasteProfile().then(applyProfile).catch(() => applyProfile(null));
             };
 
             if (isCacheValid) {
