@@ -130,13 +130,14 @@ const friendsSlice = createSlice({
             state.callQuality = action.payload;
         },
         startDirectCall: (state, action: PayloadAction<StartCallPayload | Friend>) => {
-            const isPayloadObj = 'callType' in action.payload;
-            const friendId = isPayloadObj ? action.payload.friendId : action.payload.id;
-            const friendName = isPayloadObj ? action.payload.friendName : action.payload.name;
-            const friendAvatar = isPayloadObj ? action.payload.friendAvatar : undefined;
-            const callType = isPayloadObj ? action.payload.callType : 'audio';
-            const isIncoming = isPayloadObj ? action.payload.isIncoming : false;
-            const callId = (isPayloadObj && action.payload.callId) ? action.payload.callId : `call-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+            const payload = action.payload;
+            const isPayloadObj = 'friendId' in payload;
+            const friendId = isPayloadObj ? payload.friendId : payload.id;
+            const friendName = isPayloadObj ? payload.friendName : payload.name;
+            const friendAvatar = isPayloadObj ? payload.friendAvatar : payload.avatar;
+            const callType = isPayloadObj ? payload.callType : 'audio';
+            const isIncoming = isPayloadObj ? payload.isIncoming : false;
+            const callId = (isPayloadObj && payload.callId) ? payload.callId : `call-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
 
             state.isCallActive = true;
             state.isCallScreenExpanded = true;

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAppDispatch } from '../hooks/redux';
 import { playMusic } from '../features/musicplayer/musicPlayerSlice';
+import { setNextListeningAttribution, type ListeningSource } from '../services/listeningEventStore';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 
 interface AlbumItemProps {
@@ -12,15 +13,17 @@ interface AlbumItemProps {
     artists?: string;
     type?: string;
     data?: any;
+    source?: ListeningSource;
 }
 
 const AlbumItem: React.FC<AlbumItemProps> = React.memo((props) => {
-    const { id, image, name, artists, type, data } = props;
+    const { id, image, name, artists, type, data, source = 'home' } = props;
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
 
     const handleClick = () => {
         if ((type === 'song' || data?.type === 'song') && data) {
+            setNextListeningAttribution(source, 'intentional');
             dispatch(playMusic(data));
             return;
         }
@@ -56,9 +59,9 @@ const AlbumItem: React.FC<AlbumItemProps> = React.memo((props) => {
                 </div>
             </div>
             <div className="w-full px-1">
-                <p className="font-extrabold text-sm truncate group-hover:text-primary transition-colors leading-tight text-slate-100">{decodeHtmlEntities(name)}</p>
+                <p className="font-extrabold text-sm truncate text-slate-900 dark:text-slate-100 group-hover:text-primary transition-colors leading-tight">{decodeHtmlEntities(name)}</p>
                 {artists && (
-                    <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{decodeHtmlEntities(artists)}</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium truncate mt-0.5">{decodeHtmlEntities(artists)}</p>
                 )}
             </div>
         </motion.div>

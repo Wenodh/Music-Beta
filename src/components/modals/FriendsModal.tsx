@@ -21,6 +21,7 @@ import {
     IoNotificationsOutline,
     IoCompassOutline,
     IoRadioOutline,
+    IoShieldCheckmarkOutline,
 } from 'react-icons/io5';
 import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
@@ -33,13 +34,16 @@ import { socialService } from '../../services/socialService';
 import { socialNotificationService } from '../../services/socialNotificationService';
 import {
     removeFriendLocal,
+    type Friend,
     getFriendsLocal,
     saveFriendLocal,
     deleteDirectMessageLocal,
     clearDirectMessagesForFriendLocal,
+    unblockPendingMessageDeliveriesForFriendLocal,
 } from '../../utils/friendsDb';
 import { setFriendsList } from '../../features/friends/friendsSlice';
-import { Friend } from '../../types/friends';
+import type { StoredCryptoKey } from '../../utils/friendsDb';
+import { e2eeService } from '../../services/e2eeService';
 import { showToast } from '../../features/ui/uiSlice';
 import { CallHistoryTab } from '../../features/friends/components/CallHistoryTab';
 import { DiscoverTab } from '../../features/friends/components/DiscoverTab';
@@ -79,6 +83,11 @@ export const FriendsModal: React.FC = () => {
     const [messageText, setMessageText] = useState('');
     const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
     const [isCopied, setIsCopied] = useState(false);
+    const [activePeerKeyRecord, setActivePeerKeyRecord] = useState<StoredCryptoKey | null>(null);
+    const [localIdentityFingerprint, setLocalIdentityFingerprint] = useState('');
+    const [peerFingerprintInput, setPeerFingerprintInput] = useState('');
+    const [isPeerIdentityPanelOpen, setIsPeerIdentityPanelOpen] = useState(false);
+    const [isVerifyingPeerIdentity, setIsVerifyingPeerIdentity] = useState(false);
     const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
 
     // Auto-scroll to bottom on new messages or active friend switch
@@ -88,11 +97,62 @@ export const FriendsModal: React.FC = () => {
         }
     }, [activeFriendId, directMessages[activeFriendId || '']?.length]);
 
+    // Keep the E2EE trust status available in chat for both account and guest contacts.
+    React.useEffect(() => {
+        let isMounted = true;
+        setActivePeerKeyRecord(null);
+        setPeerFingerprintInput('');
+
+        const refreshPeerKey = () => {
+            if (!activeFriendId) return;
+            e2eeService.getStoredPeerKeyRecord(activeFriendId).then((record) => {
+                if (isMounted) setActivePeerKeyRecord(record || null);
+            }).catch((error) => {
+                console.warn('[E2EE] Failed to load chat peer identity:', error);
+            });
+        };
+
+        refreshPeerKey();
+        if (activeFriendId) {
+            e2eeService.getOrCreateLocalIdentity().then(({ fingerprint }) => {
+                if (isMounted) setLocalIdentityFingerprint(fingerprint);
+            }).catch((error) => {
+                console.warn('[E2EE] Failed to load local identity fingerprint:', error);
+            });
+        }
+        window.addEventListener('vibeon:peer-key-updated', refreshPeerKey);
+        return () => {
+            isMounted = false;
+            window.removeEventListener('vibeon:peer-key-updated', refreshPeerKey);
+        };
+    }, [activeFriendId]);
+
+    const handleVerifyActivePeer = async () => {
+        if (!activeFriendId) return;
+        setIsVerifyingPeerIdentity(true);
+        try {
+            await e2eeService.confirmPeerKey(activeFriendId, peerFingerprintInput);
+            const updated = await e2eeService.getStoredPeerKeyRecord(activeFriendId);
+            setActivePeerKeyRecord(updated || null);
+            setPeerFingerprintInput('');
+            await unblockPendingMessageDeliveriesForFriendLocal(activeFriendId);
+            window.dispatchEvent(new Event('vibeon:outbox-changed'));
+            dispatch(showToast({ message: 'Contact identity fingerprint verified.' }));
+        } catch (error) {
+            dispatch(showToast({
+                message: error instanceof Error ? error.message : 'Unable to verify contact identity.',
+                type: 'error',
+            }));
+        } finally {
+            setIsVerifyingPeerIdentity(false);
+        }
+    };
+
     // Register nested sub-views in FriendsModal (Notifications, Active Chat, Profile, Add Friend)
     useBackHandler(isFriendsModalOpen && isNotificationPanelOpen, {
         id: 'friends-notifications-modal',
         priority: backNavigationService.PRIORITY.NESTED_SHEET_OR_MENU + 20,
-        onBack: () => dispatch(setIsNotificationPanelOpen(false)),
+        onBack: () => { dispatch(setIsNotificationPanelOpen(false)); },
     });
 
     useBackHandler(isFriendsModalOpen && isAddFriendOpen, {
@@ -104,13 +164,13 @@ export const FriendsModal: React.FC = () => {
     useBackHandler(isFriendsModalOpen && Boolean(activeProfileView), {
         id: 'friends-active-profile-view',
         priority: backNavigationService.PRIORITY.NESTED_SUB_VIEW + 10,
-        onBack: () => dispatch(setActiveProfileView(null)),
+        onBack: () => { dispatch(setActiveProfileView(null)); },
     });
 
     useBackHandler(isFriendsModalOpen && Boolean(activeFriendId), {
         id: 'friends-active-chat-view',
         priority: backNavigationService.PRIORITY.NESTED_SUB_VIEW,
-        onBack: () => dispatch(setActiveFriendId(null)),
+        onBack: () => { dispatch(setActiveFriendId(null)); },
     });
 
     // Load cloud friends and notifications when modal opens for authenticated users
@@ -613,6 +673,26 @@ export const FriendsModal: React.FC = () => {
                                             </div>
                                             <div className="flex items-center gap-1.5 shrink-0">
                                                 <button
+                                                    onClick={() => setIsPeerIdentityPanelOpen((open) => !open)}
+                                                    className={`flex items-center gap-1 px-2 py-1.5 rounded-xl text-[10px] font-semibold transition-colors ${
+                                                        activePeerKeyRecord?.verificationStatus === 'verified'
+                                                            ? 'bg-emerald-500/10 text-emerald-400'
+                                                            : 'bg-amber-500/10 text-amber-300'
+                                                    }`}
+                                                    title="Review end-to-end encryption identity"
+                                                >
+                                                    <IoShieldCheckmarkOutline size={13} />
+                                                    <span className="hidden sm:inline">
+                                                        {activePeerKeyRecord?.verificationStatus === 'verified'
+                                                            ? 'Verified'
+                                                            : activePeerKeyRecord?.verificationStatus === 'key_changed'
+                                                                ? 'Key changed'
+                                                                : activePeerKeyRecord
+                                                                    ? 'Verify identity'
+                                                                    : 'Key pending'}
+                                                    </span>
+                                                </button>
+                                                <button
                                                     onClick={() => callFriend(activeFriend, 'audio')}
                                                     className="flex items-center gap-1.5 px-2.5 py-1.5 bg-green-500 hover:bg-green-600 text-white font-bold text-xs rounded-xl transition-all shadow-md shadow-green-500/20 active:scale-95"
                                                     title="Start Voice Call"
@@ -638,6 +718,64 @@ export const FriendsModal: React.FC = () => {
                                                 </button>
                                             </div>
                                         </div>
+
+                                        {isPeerIdentityPanelOpen && (
+                                            <div className="shrink-0 border-b border-white/10 bg-black/20 p-3 space-y-2">
+                                                <div className="space-y-1">
+                                                    <p className="text-[10px] text-gray-400">Your device fingerprint — share this with your contact</p>
+                                                    <code className="block break-all rounded-lg bg-black/30 p-2 text-[10px] leading-relaxed text-gray-200 select-all">
+                                                        {localIdentityFingerprint || 'Loading device fingerprint…'}
+                                                    </code>
+                                                </div>
+                                                {!activePeerKeyRecord ? (
+                                                    <p className="text-[11px] text-gray-400">
+                                                        No key exchanged yet. Send a message to establish this contact's encryption identity.
+                                                    </p>
+                                                ) : (
+                                                    <>
+                                                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                                                            <span className="text-gray-400">Identity verification</span>
+                                                            <span className={activePeerKeyRecord.verificationStatus === 'verified' ? 'text-emerald-400' : 'text-amber-300'}>
+                                                                {activePeerKeyRecord.verificationStatus === 'verified'
+                                                                    ? 'Verified'
+                                                                    : activePeerKeyRecord.verificationStatus === 'key_changed'
+                                                                        ? 'Key changed — verify again'
+                                                                        : 'Not verified'}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-[10px] text-gray-400">
+                                                            Compare this complete fingerprint with your contact through a separate trusted channel.
+                                                        </p>
+                                                        <code className="block break-all rounded-lg bg-black/30 p-2 text-[10px] leading-relaxed text-gray-200 select-all">
+                                                            {activePeerKeyRecord.verificationStatus === 'key_changed'
+                                                                ? activePeerKeyRecord.pendingFingerprint || 'Pending fingerprint unavailable'
+                                                                : activePeerKeyRecord.fingerprint || 'Fingerprint unavailable'}
+                                                        </code>
+                                                        {activePeerKeyRecord.verificationStatus !== 'verified' && (
+                                                            <div className="flex flex-col sm:flex-row gap-2">
+                                                                <input
+                                                                    type="text"
+                                                                    value={peerFingerprintInput}
+                                                                    onChange={(event) => setPeerFingerprintInput(event.target.value)}
+                                                                    placeholder="Enter independently verified fingerprint"
+                                                                    autoComplete="off"
+                                                                    spellCheck={false}
+                                                                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-[11px] text-white placeholder:text-gray-600 focus:border-primary focus:outline-none"
+                                                                />
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={handleVerifyActivePeer}
+                                                                    disabled={isVerifyingPeerIdentity || !peerFingerprintInput.trim()}
+                                                                    className="rounded-lg bg-primary/15 px-3 py-2 text-[11px] font-semibold text-primary hover:bg-primary/25 disabled:opacity-50"
+                                                                >
+                                                                    {isVerifyingPeerIdentity ? 'Verifying…' : 'Confirm fingerprint'}
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </div>
+                                        )}
 
                                         {/* Messages Feed */}
                                         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 custom-scrollbar">

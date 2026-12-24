@@ -252,14 +252,28 @@ export class MusicApiService {
 
     public isValidMusicPayload(payload: any): boolean {
         if (!payload || typeof payload !== 'object') return false;
-        if (payload.status === 'FAILED' || payload.status === 'ERROR') return false;
-        if (typeof payload.message === 'string' && /rate limit|blocked|denied|failed/i.test(payload.message)) return false;
-        const target = payload.data !== undefined ? payload.data : payload;
-        if (Array.isArray(target)) return true;
-        if (target && typeof target === 'object') {
-            if (Array.isArray(target.results) || Array.isArray(target.songs)) return true;
-            if (target.id !== undefined || target.name !== undefined || target.title !== undefined) return true;
-            return Object.keys(target).length > 0 && !('error' in target);
+        if (Array.isArray(payload)) return true;
+        const status = typeof payload.status === 'string' ? payload.status.toUpperCase() : '';
+        if (['FAILED', 'ERROR'].includes(status) || payload.error) return false;
+        if (typeof payload.message === 'string' && /rate limit|blocked|denied|failed|not found/i.test(payload.message)) return false;
+
+        // Providers have returned both {data:{results}} and {data:{data:{results}}}.
+        // Unwrap only known data envelopes; do not accept arbitrary non-empty objects.
+        let target: any = payload;
+        for (let depth = 0; depth < 3; depth += 1) {
+            if (Array.isArray(target)) return true;
+            if (!target || typeof target !== 'object') return false;
+            const hasKnownCollection = ['results', 'songs', 'albums', 'playlists', 'artists', 'items', 'list']
+                .some((key) => Array.isArray(target[key]));
+            if (hasKnownCollection) return true;
+            const hasKnownEntity = ['id', 'name', 'title', 'url', 'image', 'downloadUrl', 'song', 'album', 'playlist', 'artist']
+                .some((key) => target[key] !== undefined && target[key] !== null);
+            if (hasKnownEntity) return true;
+            if (target.data && typeof target.data === 'object') {
+                target = target.data;
+                continue;
+            }
+            return false;
         }
         return false;
     }
@@ -326,7 +340,7 @@ export class MusicApiService {
         options: FetchOptions = {}
     ): Promise<ApiResponse<T>> {
         const key = cacheKey || pathAndQuery;
-        const callerSignal = config.signal;
+        const callerSignal = config.signal as AbortSignal | undefined;
         if (options.forceRefresh) this.metrics.backgroundRefreshes += 1;
         else this.metrics.logicalRequests += 1;
         await this.storageReady;

@@ -83,13 +83,21 @@ describe('E2EE Service & Friends DB Integration', () => {
     });
 
     it('generates and persists local identity keys using Web Crypto API', async () => {
-        const identity = await e2eeService.getOrCreateLocalIdentity();
+        const [identity, concurrentIdentity] = await Promise.all([
+            e2eeService.getOrCreateLocalIdentity(),
+            e2eeService.getOrCreateLocalIdentity(),
+        ]);
+        expect(concurrentIdentity.fingerprint).toBe(identity.fingerprint);
         expect(identity.publicKeyJwk).toBeDefined();
         expect(identity.publicKeyJwk.kty).toBe('EC');
         expect(identity.publicKeyJwk.crv).toBe('P-256');
         expect(identity.fingerprint).toBeDefined();
         expect(identity.fingerprint.length).toBe(64); // SHA-256 hex string
+        expect(identity.keyPair.privateKey.extractable).toBe(false);
 
+        const storedIdentity = await friendsDb.getCryptoKeyLocal('local_identity');
+        expect(storedIdentity?.privateKey).toBeDefined();
+        expect(storedIdentity?.privateKeyJwk).toBeUndefined();
         expect(friendsDb.saveCryptoKeyLocal).toHaveBeenCalled();
     });
 
@@ -104,8 +112,10 @@ describe('E2EE Service & Friends DB Integration', () => {
         );
         const bobPublicJwk = await cryptoObj.subtle.exportKey('jwk', bobKeypair.publicKey);
 
-        // Store Bob's public key as known peer
+        // Store Bob's public key and explicitly verify its out-of-band fingerprint.
         await e2eeService.savePeerPublicKey('bob-user-123', bobPublicJwk);
+        const bobFingerprint = await computePublicKeyFingerprint(bobPublicJwk);
+        await e2eeService.confirmPeerKey('bob-user-123', bobFingerprint);
 
         // Alice encrypts a message for Bob
         const plaintext = 'Secret audio recommendations & lyrics';
@@ -149,6 +159,30 @@ describe('E2EE Service & Friends DB Integration', () => {
         expect(decrypted).toBe(plaintext);
     });
 
+    it('blocks encryption until a first-contact peer fingerprint is explicitly verified', async () => {
+        const peerPair = await globalThis.crypto.subtle.generateKey(
+            { name: 'ECDH', namedCurve: 'P-256' },
+            true,
+            ['deriveKey', 'deriveBits']
+        );
+        const peerJwk = await globalThis.crypto.subtle.exportKey('jwk', peerPair.publicKey);
+        await e2eeService.savePeerPublicKey('unverified-peer', peerJwk);
+
+        await expect(
+            e2eeService.encryptMessage('unverified-peer', 'must not be sent yet')
+        ).rejects.toThrow('Verify this contact identity fingerprint');
+        await expect(
+            e2eeService.confirmPeerKey('unverified-peer', '0'.repeat(64))
+        ).rejects.toThrow('Fingerprint does not match');
+        expect((await e2eeService.getStoredPeerKeyRecord('unverified-peer'))?.verificationStatus).toBe('unverified');
+
+        const fingerprint = await computePublicKeyFingerprint(peerJwk);
+        await e2eeService.confirmPeerKey('unverified-peer', fingerprint);
+        await expect(
+            e2eeService.encryptMessage('unverified-peer', 'verified message')
+        ).resolves.toMatchObject({ v: 1 });
+    });
+
     it('rejects malformed, non-P-256, and private JWKs before storing peer keys', async () => {
         await expect(e2eeService.recordPeerPublicKey('bad-peer', {
             kty: 'EC', crv: 'P-384', x: 'x', y: 'y',
@@ -188,7 +222,7 @@ describe('E2EE Service & Friends DB Integration', () => {
         const attackerPublicJwk = await cryptoObj.subtle.exportKey('jwk', attackerKeypair.publicKey);
 
         // Key change attempt without allowOverwrite must be rejected
-        const attackResult = await e2eeService.recordPeerPublicKey('charlie-user', attackerPublicJwk, false);
+        const attackResult = await e2eeService.recordPeerPublicKey('charlie-user', attackerPublicJwk);
         expect(attackResult.status).toBe('changed');
         if (attackResult.status === 'changed') {
             expect(attackResult.oldFingerprint).not.toEqual(attackResult.newFingerprint);
@@ -197,6 +231,16 @@ describe('E2EE Service & Friends DB Integration', () => {
         // Pinned key remains Charlie's original key in storage
         const storedKey = await e2eeService.getStoredPeerKeyRecord('charlie-user');
         expect(storedKey?.fingerprint).toBe(firstContact.fingerprint);
+        expect(storedKey?.verificationStatus).toBe('key_changed');
+        expect(storedKey?.pendingFingerprint).toBe(attackResult.status === 'changed' ? attackResult.newFingerprint : undefined);
+
+        if (attackResult.status === 'changed') {
+            await e2eeService.confirmPeerKey('charlie-user', attackResult.newFingerprint);
+        }
+        const verifiedKey = await e2eeService.getStoredPeerKeyRecord('charlie-user');
+        expect(verifiedKey?.verificationStatus).toBe('verified');
+        expect(verifiedKey?.fingerprint).toBe(attackResult.status === 'changed' ? attackResult.newFingerprint : firstContact.fingerprint);
+        expect(verifiedKey?.previousFingerprints).toContain(firstContact.fingerprint);
     });
 
     it('rejects duplicate and replayed message sequences', async () => {

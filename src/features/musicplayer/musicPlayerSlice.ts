@@ -94,8 +94,12 @@ const musicPlayerSlice = createSlice({
             if (!forcePlay && state.currentSong && state.currentSong.id === id) {
                 state.isPlaying = !state.isPlaying;
             } else {
+                const trackChanged = state.currentSong?.id !== id;
                 state.currentSong = formatSong(songData, state.preferredQuality);
                 state.isPlaying = true;
+                // A new track starts at zero; never carry the previous track's
+                // Redux position into native resume/synchronization logic.
+                if (trackChanged) state.currentTime = 0;
 
                 // Add to recently played
                 state.recentlyPlayed = [
@@ -258,8 +262,12 @@ const musicPlayerSlice = createSlice({
             const next = getNextSong(state.currentSong, state.songs, state.shuffle, state.repeatMode, isManual);
 
             if (next) {
+                const trackChanged = state.currentSong?.id !== next.id;
                 state.currentSong = formatSong(next, state.preferredQuality);
                 state.isPlaying = true;
+                // Notification/queue Next uses this reducer too; never carry the
+                // previous track's position into the newly selected media item.
+                if (trackChanged) state.currentTime = 0;
                 state.recentlyPlayed = [
                     state.currentSong,
                     ...state.recentlyPlayed.filter((s) => s.id !== state.currentSong?.id),
@@ -273,8 +281,10 @@ const musicPlayerSlice = createSlice({
             const prev = getPrevSong(state.currentSong, state.songs, state.shuffle);
 
             if (prev) {
+                const trackChanged = state.currentSong?.id !== prev.id;
                 state.currentSong = formatSong(prev, state.preferredQuality);
                 state.isPlaying = true;
+                if (trackChanged) state.currentTime = 0;
                 state.recentlyPlayed = [
                     state.currentSong,
                     ...state.recentlyPlayed.filter((s) => s.id !== state.currentSong?.id),

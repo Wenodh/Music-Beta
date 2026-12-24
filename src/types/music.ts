@@ -3,10 +3,13 @@ export interface Song {
     name: string;
     title?: string;
     duration: string | number;
-    image: string | { url: string; quality: string }[];
+    image: string | { url: string; link?: string; quality: string }[];
     music?: string | { url: string; quality: string }[];
     downloadUrl: string | { url: string; quality: string }[];
     primaryArtists: string;
+    /** Optional provider-normalized aliases used by profile and export views. */
+    artist?: string;
+    language?: string;
     albumId?: string;
     album?: {
         id: string;

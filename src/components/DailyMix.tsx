@@ -37,25 +37,41 @@ const DailyMix: React.FC = () => {
                 if (controller.signal.aborted) return;
 
                 const buildMix = (responses: any[]) => {
-                    const byId = new Map<string, any>();
+                    const candidates = new Map<string, { track: any; seedMatches: number; firstSeen: number }>();
+                    let position = 0;
+
                     responses.forEach(response => {
                         if (!response) return;
                         const payload = response.data;
                         const tracks = payload?.data?.results || payload?.data?.songs ||
                             payload?.results || payload?.songs || (Array.isArray(payload?.data) ? payload.data : []);
-                        if (Array.isArray(tracks)) {
-                            tracks.forEach((track: any) => {
-                                if (track?.id && !byId.has(track.id)) byId.set(track.id, track);
-                            });
-                        }
+                        if (!Array.isArray(tracks)) return;
+                        const seenInSeed = new Set<string>();
+
+                        tracks.forEach((track: any) => {
+                            if (!track?.id) return;
+                            const id = String(track.id);
+                            if (seenInSeed.has(id)) return;
+                            seenInSeed.add(id);
+                            const existing = candidates.get(id);
+                            if (existing) {
+                                existing.seedMatches += 1;
+                            } else {
+                                candidates.set(id, { track, seedMatches: 1, firstSeen: position });
+                            }
+                            position += 1;
+                        });
                     });
 
-                    const uniqueSuggestions = [...byId.values()];
-                    for (let i = uniqueSuggestions.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [uniqueSuggestions[i], uniqueSuggestions[j]] = [uniqueSuggestions[j], uniqueSuggestions[i]];
-                    }
-                    return uniqueSuggestions.slice(0, 20);
+                    const recentlyPlayedIds = new Set(recentlyPlayed.slice(0, 20).map(song => String(song.id)));
+                    return [...candidates.entries()]
+                        .filter(([id]) => !recentlyPlayedIds.has(id))
+                        .sort((a, b) =>
+                            b[1].seedMatches - a[1].seedMatches ||
+                            a[1].firstSeen - b[1].firstSeen
+                        )
+                        .slice(0, 20)
+                        .map(([, candidate]) => candidate.track);
                 };
 
                 const currentResponses = results.map(result => result.status === 'fulfilled' ? result.value : null);
@@ -108,7 +124,7 @@ const DailyMix: React.FC = () => {
             variants={itemVariants}
             className="mb-8 sm:mb-12"
         >
-            <Slider data={dailyMix} title="Made For You: Daily Mix" />
+            <Slider data={dailyMix} title="Made For You · Daily Mix" source="daily_mix" />
         </motion.div>
     );
 };

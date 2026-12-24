@@ -1,7 +1,8 @@
 {
   "name": "vibeon",
   "private": true,
-  "version": "1.0.7",
+  "version": "1.0.8",
+  "androidVersionCode": 12,
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
@@ -12,7 +13,8 @@
     "lint": "eslint .",
     "test": "vitest run --exclude '**/*.spec.ts'",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit --pretty false"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",

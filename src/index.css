@@ -161,3 +161,19 @@ input[type="range"]::-webkit-slider-thumb {
 :root {
   --accent-rgb: 239, 68, 68;
 }
+
+
+/* Keep secondary copy readable in Light mode without changing dark player surfaces. */
+@layer utilities {
+  html:not(.dark) .text-gray-400,
+  html:not(.dark) .text-slate-400,
+  html:not(.dark) .text-gray-300 {
+    color: #64748b !important;
+  }
+
+  html:not(.dark) :is(.bg-gray-950, .bg-gray-900, .bg-slate-950, .bg-slate-900, .bg-black, .glass-panel) .text-gray-400,
+  html:not(.dark) :is(.bg-gray-950, .bg-gray-900, .bg-slate-950, .bg-slate-900, .bg-black, .glass-panel) .text-slate-400,
+  html:not(.dark) :is(.bg-gray-950, .bg-gray-900, .bg-slate-950, .bg-slate-900, .bg-black, .glass-panel) .text-gray-300 {
+    color: #9ca3af !important;
+  }
+}

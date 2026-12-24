@@ -1,5 +1,9 @@
 # Public Listening Parties & Discovery Architecture 📻🎉
 
+> [!NOTE]
+> **Feature reference:** this document describes intended behavior and design details. Verify the current implementation and platform availability before treating a feature as shipped. Current status: [Engineering Roadmap](ROADMAP.md).
+
+
 > **Document Status**: Production Architecture & Technical Specification
 > **Sprint Scope**: Sprint 4.2
 > **Target Module**: `src/services/partyService.ts`, `src/components/modals/SessionModal.tsx`, `src/features/session/sessionSlice.ts`

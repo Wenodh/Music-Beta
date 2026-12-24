@@ -148,7 +148,7 @@ export const saveGameScore = async (
     difficulty: string = 'normal',
     mode: 'daily' | 'practice' = 'practice',
     dailySeed?: string
-): Promise<{ isNewHighScore: boolean; bestScore: number; bestDisplayValue: string }> => {
+): Promise<{ isNewHighScore: boolean; bestScore: number; highScore: number; bestDisplayValue: string }> => {
     try {
         const db = await getArcadeDB();
         const key = getScoreKey(gameId, difficulty, mode, dailySeed);
@@ -199,12 +199,13 @@ export const saveGameScore = async (
             playedAt: Date.now(),
         });
 
-        return { isNewHighScore, bestScore, bestDisplayValue };
+        return { isNewHighScore, bestScore, highScore: bestScore, bestDisplayValue };
     } catch (err) {
         console.warn('Failed to save score to IndexedDB', err);
         return {
             isNewHighScore: false,
             bestScore: score,
+            highScore: score,
             bestDisplayValue: displayValue || String(score),
         };
     }

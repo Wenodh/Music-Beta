@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAppSelector } from '../hooks/redux';
 import Slider from './Slider';
 import DailyMix from './DailyMix';
+import HomeRecommendationSections from './HomeRecommendationSections';
 import { motion } from 'framer-motion';
 import { IoCloudOffline, IoArrowForward, IoGameControllerOutline, IoRefreshOutline } from 'react-icons/io5';
 import { useNavigate } from 'react-router-dom';
@@ -278,8 +279,8 @@ const MainSection: React.FC = () => {
                 <div className="w-16 h-16 bg-red-500/10 text-red-400 rounded-full flex items-center justify-center mb-4">
                     <IoRefreshOutline size={32} />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">Music Feed Unavailable</h3>
-                <p className="text-xs text-gray-400 max-w-sm mb-6">{fetchError}</p>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Music Feed Unavailable</h3>
+                <p className="text-xs text-gray-600 dark:text-gray-400 max-w-sm mb-6">{fetchError}</p>
                 <button
                     onClick={() => setRetryTrigger(prev => prev + 1)}
                     className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-red-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-95"
@@ -310,7 +311,7 @@ const MainSection: React.FC = () => {
 
     const itemVariants = {
         hidden: { y: 20, opacity: 0 },
-        visible: { y: 0, opacity: 1, transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] } }
+        visible: { y: 0, opacity: 1, transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] as const } }
     };
 
     return (
@@ -346,8 +347,8 @@ const MainSection: React.FC = () => {
                                     <div className="p-3 bg-primary/20 text-primary rounded-2xl group-hover:scale-110 transition-transform"><IoGameControllerOutline size={28} /></div>
                                     <div className="min-w-0">
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-primary">New Mini Games</span>
-                                        <h3 className="text-lg sm:text-xl font-black text-white">Vibe Arcade</h3>
-                                        <p className="text-xs text-gray-400">Play music-synced retro games while listening to your favorite songs</p>
+                                        <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">Vibe Arcade</h3>
+                                        <p className="text-xs text-slate-600 dark:text-gray-300">Play music-synced retro games while listening to your favorite songs</p>
                                     </div>
                                 </div>
                                 <button className="px-4 py-2 bg-primary hover:bg-red-600 text-white font-bold rounded-xl text-xs transition-all shadow-md shrink-0">Play</button>
@@ -381,6 +382,16 @@ const MainSection: React.FC = () => {
                         return null;
                 }
             })}
+
+            <HomeRecommendationSections
+                latestSongs={data.latestSongs}
+                trendingSongs={data.songs}
+                recentlyPlayed={recentlyPlayed || []}
+                chillPlaylists={data.chill}
+                meditationPlaylists={data.meditation}
+                workoutPlaylists={data.workout}
+                fallbackPlaylists={data.playlists}
+            />
 
         </motion.div>
     );

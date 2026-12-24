@@ -1,5 +1,9 @@
 # Vibe On — Queue Management Architecture & Specification
 
+> [!NOTE]
+> **Feature reference:** this document describes intended behavior and design details. Verify the current implementation and platform availability before treating a feature as shipped. Current status: [Engineering Roadmap](ROADMAP.md).
+
+
 > **Sprint Reference**: Sprint 3.1: Advanced Player Experience
 > **Status**: Production Implementation
 

@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { useAppDispatch } from '../hooks/redux';
 import { playMusic } from '../features/musicplayer/musicPlayerSlice';
+import { setNextListeningAttribution } from '../services/listeningEventStore';
 import { showToast } from '../features/ui/uiSlice';
 import { musicApiService } from '../services/musicApiService';
 import { mapApiSongToSong } from '../services/favoriteRecoveryService';
@@ -35,6 +36,7 @@ export const useSearchSongPlayer = () => {
 
         if (hasDirectMedia) {
             const normalized = mapApiSongToSong(song, song.id, song);
+            setNextListeningAttribution('search', 'intentional');
             dispatch(playMusic({ ...normalized, forcePlay: true }));
             return;
         }
@@ -83,6 +85,7 @@ export const useSearchSongPlayer = () => {
                 throw new Error('No playable audio stream available');
             }
 
+            setNextListeningAttribution('search', 'intentional');
             dispatch(playMusic({ ...normalizedSong, forcePlay: true }));
         } catch (error: any) {
             if (error?.name === 'CanceledError' || controller.signal.aborted) {

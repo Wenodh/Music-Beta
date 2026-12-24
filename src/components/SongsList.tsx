@@ -12,6 +12,7 @@ import { IoAdd, IoHeart, IoHeartOutline } from 'react-icons/io5';
 import { Song } from '../types/music';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 import { saveSongOffline, deleteOfflineSong } from '../utils/db';
+import { setNextListeningAttribution } from '../services/listeningEventStore';
 
 interface SongsListProps {
     name: string;
@@ -146,7 +147,8 @@ const SongsList: React.FC<SongsListProps> = ({
     return (
         <motion.div
             whileHover={{ x: 4 }}
-            onClick={() =>
+            onClick={() => {
+                setNextListeningAttribution('library', 'intentional');
                 dispatch(
                     playMusic({
                         name,
@@ -157,8 +159,8 @@ const SongsList: React.FC<SongsListProps> = ({
                         id,
                         album,
                     })
-                )
-            }
+                );
+            }}
             className={`flex items-center justify-between p-2 sm:p-3 rounded-xl cursor-pointer transition-all border border-transparent hover:bg-primary/5 ${
                 isCurrent
                     ? 'bg-primary/10 dark:bg-primary/20 border-primary/20 text-primary'

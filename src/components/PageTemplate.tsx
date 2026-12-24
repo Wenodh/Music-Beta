@@ -26,7 +26,7 @@ interface PageTemplateProps {
 const GlobeScene = React.lazy(() => import('./globe/GlobeScene'));
 
 const PageTemplate: React.FC<PageTemplateProps> = ({ apiUrl, getImageUrl = extractImageUrl, title, children }) => {
-    const { details, loading, error, image: fetchedImage } = useFetchDetails(
+    const { details, loading, error, image: fetchedImage } = useFetchDetails<any>(
         apiUrl || '',
         getImageUrl
     );

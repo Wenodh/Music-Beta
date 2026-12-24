@@ -1,5 +1,9 @@
 # Vibe On — User Guide 🎧
 
+> [!NOTE]
+> This guide describes user-facing workflows. Availability can vary by platform and release; consult in-app behavior and the [Engineering Roadmap](ROADMAP.md) for known web/Android differences.
+
+
 Welcome to **Vibe On**, a premium, high-fidelity music experience designed for discovery and immersive listening. This guide explains how to use the application and make the absolute most of its premium features.
 
 ---
@@ -121,3 +125,18 @@ To ensure transparency, the following features are actively planned and currentl
 **Google Sign-In is not redirecting back to the app on Android.**
 * Ensure that you have registered your SHA-1 key in both Google Cloud Console and the Supabase settings dashboard.
 * Verify your device is connected to the internet and matches the official app package name (`com.wenodh.vibeon`).
+
+## 🎧 Personalised Music Discovery
+
+The Home screen brings together music discovery based on your listening and the latest music feeds:
+
+* **Made for You — Daily Mix**: Suggestions are gathered from your recently played tracks. Tracks that appear across multiple seed recommendations are prioritised, and very recent repeats are filtered out.
+* **Discover Weekly**: A rotating selection from the latest music feed, with trending tracks used as a fallback when the latest feed is unavailable.
+* **Because You Like**: When listening history is available, Home surfaces tracks from artists you've recently played.
+* **Your Vibe Right Now**: Browse Chill, Meditation and Workout playlists when those feeds are enabled; otherwise Home uses the regular top-playlists feed.
+
+Sections appear only when their source has content. New listeners can still discover fresh or trending tracks and popular playlists; artist-based suggestions become available as listening history builds.
+
+**Player Song Radio** continues to provide track-based suggestions and can automatically replenish the queue when enabled.
+
+> Current limitation: these are lightweight, feed- and history-based recommendations. They are not yet a cross-device machine-learned taste profile. The current Home update does not add new tracking or upload guest listening activity.
