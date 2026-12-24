@@ -33,6 +33,15 @@ describe('buildTasteProfile', () => {
         expect(profile.confidence).toBeGreaterThan(0);
     });
 
+
+    it('discounts autoplay compared with intentional listening', () => {
+        const profile = buildTasteProfile([
+            event({ id: 'intentional', songId: 'intentional', artistName: 'Intentional Artist', intent: 'intentional' }),
+            event({ id: 'autoplay', songId: 'autoplay', artistName: 'Autoplay Artist', intent: 'autoplay' }),
+        ], 1_000_000);
+        expect(profile.artistScores['intentional artist']).toBeGreaterThan(profile.artistScores['autoplay artist']);
+    });
+
     it('decays old signals and reports low confidence for sparse history', () => {
         const recent = buildTasteProfile([event({ timestamp: 1_000_000 })], 1_000_000);
         const old = buildTasteProfile([event({ timestamp: 1_000_000 })], 1_000_000 + 365 * 86_400_000);
