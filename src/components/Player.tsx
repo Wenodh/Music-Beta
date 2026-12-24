@@ -1386,12 +1386,17 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 if (isLastSong && repeatMode === 'none') {
                     if (isSongRadioEnabled && recommendations.length > 0) {
                         const randomSong = recommendations[Math.floor(Math.random() * Math.min(5, recommendations.length))];
+                        setNextListeningAttribution('radio', 'autoplay');
                         dispatch(playMusic(randomSong));
                     } else {
                         dispatchPauseWithTrace('Player pauseMusic dispatch site');
                     }
                 } else {
                     // Do not use the Web Audio gapless guard on the Media3 backend.
+                    const nextQueuedSong = songs[index + 1];
+                    if (nextQueuedSong && radioQueuedSongIdsRef.current.delete(String(nextQueuedSong.id))) {
+                        setNextListeningAttribution('radio', 'autoplay');
+                    }
                     dispatch(nextSong({ isManual: false }));
                 }
             }
@@ -1659,7 +1664,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     if (isLastSong && repeatMode === 'none') {
                         if (isSongRadioEnabled && recommendations.length > 0) {
                             const randomSong = recommendations[Math.floor(Math.random() * Math.min(5, recommendations.length))];
-                            dispatch(playMusic(randomSong));
+                            setNextListeningAttribution('radio', 'autoplay');
+                        dispatch(playMusic(randomSong));
                         } else {
                             // End of queue: stop playback gracefully
                             dispatchPauseWithTrace('Player pauseMusic dispatch site');
