@@ -35,11 +35,14 @@ export const buildTasteProfile = (
 
         if (event.eventType === 'favorite_added') {
             weight = 3 * recency;
+            distinctTracks.add(event.songId);
         } else if (event.eventType === 'listening_session' && event.durationPlayedSeconds > 0) {
             const listenedMinutes = Math.min(event.durationPlayedSeconds, 240) / 60;
             const completion = Math.min(100, Math.max(0, event.completionPercentage)) / 100;
             weight = Math.sqrt(listenedMinutes) * (0.25 + completion * 0.75) * recency;
             if (event.isReplay) weight *= 1.35;
+            if (event.intent === 'autoplay') weight *= 0.5;
+            else if (event.intent === 'unknown') weight *= 0.75;
             if (event.endReason === 'skipped' && event.durationPlayedSeconds < 20) {
                 weight -= 0.5 * recency;
             }
