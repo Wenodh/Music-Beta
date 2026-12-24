@@ -573,7 +573,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         }
 
         dispatch(nextSong({ isManual }));
-    }, [dispatch, isGaplessEnabled, isCrossfading, repeatMode, shuffle]);
+    }, [dispatch, isGaplessEnabled, isCrossfading, repeatMode, shuffle, songs]);
 
     const prevSong = useCallback(() => {
         dispatch(prevSongAction());
