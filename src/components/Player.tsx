@@ -138,7 +138,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const isFavorite = favorites.some(s => s.id === currentSong?.id);
     const lastProcessedSongId = useRef<string | null>(null);
     const currentSongRef = useRef(currentSong);
+    const songsRef = useRef(songs);
     useEffect(() => { currentSongRef.current = currentSong; }, [currentSong]);
+    songsRef.current = songs;
     const isPlayingRef = useRef(isPlaying);
     isPlayingRef.current = isPlaying;
     const playbackSpeedRef = useRef(playbackSpeed);
@@ -710,10 +712,11 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     // Song Radio replenishment remains automatic, but its queued tracks
                     // now carry explicit radio/autoplay attribution when actually played.
                     if (isSongRadioEnabled && rankedSongs.length > 0) {
-                        const currentIndex = songs.findIndex((s) => s.id === currentSong.id);
-                        const remainingInQueue = currentIndex === -1 ? 0 : songs.length - 1 - currentIndex;
+                        const currentSongs = songsRef.current;
+                        const currentIndex = currentSongs.findIndex((s) => s.id === currentSong.id);
+                        const remainingInQueue = currentIndex === -1 ? 0 : currentSongs.length - 1 - currentIndex;
                         if (remainingInQueue <= 1) {
-                            const existingIds = new Set(songs.map((s) => s.id));
+                            const existingIds = new Set(currentSongs.map((s) => s.id));
                             const kindredSongs = rankedSongs
                                 .filter((song) => !existingIds.has(song.id))
                                 .slice(0, 5);
