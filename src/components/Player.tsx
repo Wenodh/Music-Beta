@@ -784,7 +784,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 },
             });
         }
-    }, [currentSong, dispatch, imageUrl, prevSong, playNextInQueue, recommendationsCache, uiTheme.accentColor]);
+    }, [currentSong, dispatch, imageUrl, prevSong, playNextInQueue, recommendationsCache, uiTheme.accentColor, songs, isSongRadioEnabled]);
 
     // Reflect lock-screen/headset/system playback changes back into Redux so the
     // React controls remain consistent with the native ExoPlayer session.
