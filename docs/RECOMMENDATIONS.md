@@ -18,6 +18,8 @@ The Home recommendation sections are deliberately conditional. Empty feeds do no
 
 Daily Mix combines suggestion responses for the three most recent tracks, deduplicates by provider song ID, removes tracks from the latest 20 recently played entries, and ranks candidates by how many seed tracks recommended them. Ties preserve provider response order. This replaces random shuffling with a repeatable, explainable heuristic.
 
+The first confidence-aware taste profile is now derived from the local listening-event store. It weights favourites strongly, completed listening positively, replays as stronger positive evidence, very early skips negatively, and decays older evidence with a 45-day half-life. Its confidence depends on evidence volume and distinct-track coverage, so sparse histories stay close to provider order instead of over-personalising. Artist affinity is used to rerank Daily Mix and Song Radio candidates, with a small diversity guard to prevent one artist from filling the top results. This is a lightweight heuristic, not a learned or cross-device profile.
+
 The other Home sections are currently feed-based rather than machine-learned:
 - Discover Weekly is a fresh-feed presentation, not a seven-day editorial or algorithmic playlist.
 - Because You Like uses artist-name overlap. It does not yet use audio embeddings, genre or mood metadata.
@@ -33,10 +35,10 @@ Future event-based personalisation must keep guest and signed-in profiles isolat
 
 ## Planned evolution
 
-1. Expand source/intent attribution to the remaining automatic and radio playback paths, and validate the local replay signal against real listening behaviour.
+1. (Implemented in this milestone) Attribute Song Radio auto-enqueued and end-of-queue playback as `radio` + `autoplay`; manual queue actions remain `queue` + `intentional`.
 2. (Implemented in this milestone) Persist guest events locally and sync only events created during an authenticated account session, using idempotent event IDs and strict Supabase RLS.
-3. Build a confidence-aware taste profile using listening behaviour, favourites, history and available metadata.
-4. Separate candidate generation, ranking and diversity; use freshness and exploration without allowing popularity to dominate.
+3. (Initial version implemented) Build a confidence-aware local artist taste profile from listening behaviour, favourites, replays, skips and recency.
+4. Separate candidate generation, ranking and diversity further; add freshness and exploration without allowing popularity to dominate.
 5. Upgrade Daily Mix and Player Song Radio to share the ranking engine.
 6. Add richer explanations, listening insights and experiments only after the underlying signals are reliable.
 
