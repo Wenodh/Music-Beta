@@ -4,9 +4,11 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { store } from './store';
 import { initializePwaUpdateManager } from './services/pwaUpdateManager';
+import { initializeListeningEventSync } from './services/listeningEventSyncService';
 import './index.css';
 
 initializePwaUpdateManager(store);
+initializeListeningEventSync();
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
