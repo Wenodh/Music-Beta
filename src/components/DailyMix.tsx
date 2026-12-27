@@ -5,6 +5,7 @@ import { suggestions } from '../constants';
 import { motion } from 'framer-motion';
 import { setDailyMix } from '../features/musicplayer/musicPlayerSlice';
 import { musicApiService } from '../services/musicApiService';
+import { getLocalTasteProfile, rankRecommendationCandidates } from '../services/recommendationTasteService';
 
 const DailyMix: React.FC = () => {
     const dispatch = useAppDispatch();
@@ -21,6 +22,13 @@ const DailyMix: React.FC = () => {
 
         const fetchMix = async () => {
             setLoading(true);
+            let tasteProfile = null;
+            try {
+                tasteProfile = await getLocalTasteProfile();
+            } catch {
+                // Local analytics may be unavailable (for example, in private browsing).
+                // Daily Mix must still work with its provider-based fallback ranking.
+            }
             try {
                 // Seed from the three most recent tracks; the API service deduplicates
                 // identical requests and caches each seed's recommendation response.
@@ -64,7 +72,7 @@ const DailyMix: React.FC = () => {
                     });
 
                     const recentlyPlayedIds = new Set(recentlyPlayed.slice(0, 20).map(song => String(song.id)));
-                    return [...candidates.entries()]
+                    const providerRanked = [...candidates.entries()]
                         .filter(([id]) => !recentlyPlayedIds.has(id))
                         .sort((a, b) =>
                             b[1].seedMatches - a[1].seedMatches ||
@@ -72,6 +80,7 @@ const DailyMix: React.FC = () => {
                         )
                         .slice(0, 20)
                         .map(([, candidate]) => candidate.track);
+                    return rankRecommendationCandidates(providerRanked, tasteProfile);
                 };
 
                 const currentResponses = results.map(result => result.status === 'fulfilled' ? result.value : null);

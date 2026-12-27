@@ -1,10 +1,8 @@
 name: Android Build & Release
 
 on:
+  # Automatic builds run only after changes land on main.
   push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:

@@ -478,3 +478,12 @@ The new sections are conditional: no empty section is rendered when a feed has n
 * Separate candidate generation, ranking and diversity as the system evolves; do not couple recommendation UI to the audio engine.
 
 See [RECOMMENDATIONS.md](./RECOMMENDATIONS.md) for the current behaviour, privacy boundaries, planned rollout and engineering acceptance criteria.
+
+
+## Recommendation taste profile
+
+The local `recommendationTasteService.ts` derives a lightweight artist-affinity profile from IndexedDB listening sessions and favourite interactions. It uses recency decay, completion, replay and early-skip signals, and exposes a confidence score based on evidence volume and distinct tracks. Low-confidence profiles preserve provider ordering. Daily Mix and Player Song Radio use the same ranking helper; radio auto-queued tracks are attributed as `radio` / `autoplay`, while manual queue navigation remains intentional. The taste profile is computed locally and is not a new Supabase profile table or an ML dependency.
+
+## CI trigger policy
+
+Automatic GitHub Actions workflows run on pushes to `main` only, so normal pull requests and feature-branch pushes do not consume CI runs. The Android and calling E2E workflows retain explicit manual dispatch for intentional checks; production/release automation is not triggered by feature branches.
