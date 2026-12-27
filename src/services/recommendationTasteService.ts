@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import {
     getStoredFavoriteInteractions,
     getStoredListeningSessions,
@@ -11,11 +12,96 @@ export interface TasteProfile {
     distinctTrackCount: number;
 }
 
+type CloudListeningEvent = {
+    event_id: string;
+    event_type: StoredListeningSession['eventType'];
+    song_id: string;
+    song_name: string;
+    artist_name: string;
+    album_name: string | null;
+    image_url: string | null;
+    duration_played_seconds: number;
+    completion_percentage: number;
+    playback_speed: number;
+    event_timestamp: string;
+    source: StoredListeningSession['source'];
+    intent: StoredListeningSession['intent'];
+    end_reason: StoredListeningSession['endReason'] | null;
+    is_replay: boolean;
+};
+
+const PROFILE_LOOKBACK_DAYS = 180;
+const CLOUD_PAGE_SIZE = 500;
+const MAX_CLOUD_EVENTS = 2000;
+const PROFILE_CACHE_MS = 60_000;
+
+let cachedProfile: { userId: string | null; expiresAt: number; profile: TasteProfile } | null = null;
+
 const normalizeArtist = (value: unknown): string =>
     typeof value === 'string' ? value.trim().toLocaleLowerCase() : '';
 
 const getArtist = (song: any): string =>
     normalizeArtist(song?.primaryArtists || song?.artist || song?.subtitle);
+
+/** Guest profiles use only unowned device-local events; signed-in profiles use only that account's events. */
+export const filterEventsForProfileScope = (
+    events: StoredListeningSession[],
+    userId: string | null
+): StoredListeningSession[] => events.filter((event) =>
+    userId ? event.ownerUserId === userId : !event.ownerUserId
+);
+
+/** Merge by immutable event ID; cloud rows replace their local copies without double-counting. */
+export const mergeTasteEvents = (
+    localEvents: StoredListeningSession[],
+    cloudEvents: StoredListeningSession[]
+): StoredListeningSession[] => {
+    const byId = new Map(localEvents.map((event) => [event.id, event]));
+    cloudEvents.forEach((event) => byId.set(event.id, event));
+    return [...byId.values()];
+};
+
+const fromCloudEvent = (row: CloudListeningEvent, userId: string): StoredListeningSession => ({
+    id: row.event_id,
+    songId: row.song_id,
+    songName: row.song_name,
+    artistName: row.artist_name,
+    albumName: row.album_name ?? undefined,
+    imageUrl: row.image_url ?? undefined,
+    durationPlayedSeconds: Number(row.duration_played_seconds) || 0,
+    completionPercentage: Number(row.completion_percentage) || 0,
+    playbackSpeed: Number(row.playback_speed) || 1,
+    timestamp: Date.parse(row.event_timestamp) || 0,
+    eventType: row.event_type,
+    source: row.source,
+    intent: row.intent,
+    endReason: row.end_reason ?? undefined,
+    isReplay: row.is_replay,
+    ownerUserId: userId,
+    cloudSyncedAt: 0,
+});
+
+const fetchCloudTasteEvents = async (userId: string): Promise<StoredListeningSession[]> => {
+    const cutoff = new Date(Date.now() - PROFILE_LOOKBACK_DAYS * 86_400_000).toISOString();
+    const events: StoredListeningSession[] = [];
+
+    for (let offset = 0; offset < MAX_CLOUD_EVENTS; offset += CLOUD_PAGE_SIZE) {
+        const { data, error } = await supabase
+            .from('listening_events')
+            .select('event_id,event_type,song_id,song_name,artist_name,album_name,image_url,duration_played_seconds,completion_percentage,playback_speed,event_timestamp,source,intent,end_reason,is_replay')
+            .eq('user_id', userId)
+            .gte('event_timestamp', cutoff)
+            .order('event_timestamp', { ascending: false })
+            .range(offset, offset + CLOUD_PAGE_SIZE - 1);
+
+        if (error) throw error;
+        const rows = (data ?? []) as CloudListeningEvent[];
+        events.push(...rows.map((row) => fromCloudEvent(row, userId)));
+        if (rows.length < CLOUD_PAGE_SIZE) break;
+    }
+
+    return events;
+};
 
 export const buildTasteProfile = (
     events: StoredListeningSession[],
@@ -99,7 +185,6 @@ export const rankRecommendationCandidates = <T>(
             return bScore - aScore;
         });
 
-    // Greedy artist diversity: do not let one favourite artist dominate the top rows.
     const ranked: typeof scored = [];
     const remaining = [...scored];
     while (remaining.length) {
@@ -116,10 +201,37 @@ export const rankRecommendationCandidates = <T>(
     return ranked.map((item) => item.song);
 };
 
+/**
+ * Uses private cloud events for signed-in users so taste follows their account
+ * across devices. Guests remain strictly device-local. If the migration/table is
+ * unavailable, signed-in users fall back to only their locally owned events.
+ */
 export const getLocalTasteProfile = async (): Promise<TasteProfile> => {
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const userId = !authError && user ? user.id : null;
+
+    if (cachedProfile && cachedProfile.userId === userId && cachedProfile.expiresAt > Date.now()) {
+        return cachedProfile.profile;
+    }
+
     const [sessions, favorites] = await Promise.all([
         getStoredListeningSessions(),
         getStoredFavoriteInteractions(),
     ]);
-    return buildTasteProfile([...sessions, ...favorites]);
+    const scopedLocalEvents = filterEventsForProfileScope([...sessions, ...favorites], userId);
+
+    let profileEvents = scopedLocalEvents;
+    if (userId) {
+        try {
+            const cloudEvents = await fetchCloudTasteEvents(userId);
+            profileEvents = mergeTasteEvents(scopedLocalEvents, cloudEvents);
+        } catch (error) {
+            // The migration may not yet be deployed. Local owned events remain usable.
+            console.warn('[Recommendations] Cloud taste profile unavailable; using this device:', error);
+        }
+    }
+
+    const profile = buildTasteProfile(profileEvents);
+    cachedProfile = { userId, expiresAt: Date.now() + PROFILE_CACHE_MS, profile };
+    return profile;
 };
