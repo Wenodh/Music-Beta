@@ -249,7 +249,7 @@ const MainSection: React.FC = () => {
 
     if (isOffline) {
         return (
-            <div className="flex flex-col items-center justify-center h-[70vh] px-6 text-center">
+            <div className="home-content flex flex-col items-center justify-center h-[70vh] px-6 text-center">
                 <motion.div
                     initial={{ scale: 0.8, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
@@ -275,7 +275,7 @@ const MainSection: React.FC = () => {
 
     if (fetchError && (!data.songs || data.songs.length === 0)) {
         return (
-            <div className="flex flex-col items-center justify-center h-[60vh] px-6 text-center">
+            <div className="home-content flex flex-col items-center justify-center h-[60vh] px-6 text-center">
                 <div className="w-16 h-16 bg-red-500/10 text-red-400 rounded-full flex items-center justify-center mb-4">
                     <IoRefreshOutline size={32} />
                 </div>
@@ -293,7 +293,7 @@ const MainSection: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="flex justify-center items-center h-[60vh]">
+            <div className="home-content flex justify-center items-center h-[60vh]">
                 <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
             </div>
         );
@@ -319,7 +319,7 @@ const MainSection: React.FC = () => {
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="pb-32 pt-4 sm:pt-8 px-2 sm:px-4 will-change-transform contain-layout gpu-accelerated"
+            className="home-content pb-32 pt-4 sm:pt-8 px-2 sm:px-4 will-change-transform contain-layout gpu-accelerated"
         >
             {/* Stale Cache Notice Banner */}
             {isStaleData && (
@@ -342,7 +342,7 @@ const MainSection: React.FC = () => {
                         return <DailyMix key={sectionId} />;
                     case 'arcade':
                         return (
-                            <motion.div key={sectionId} {...sectionProps} onClick={() => navigate('/arcade')} className="mb-8 cursor-pointer group bg-gradient-to-r from-purple-900/30 via-pink-900/20 to-primary/20 border border-primary/30 hover:border-primary/60 p-4 sm:p-6 rounded-3xl transition-all shadow-lg flex items-center justify-between">
+                            <motion.div key={sectionId} {...sectionProps} onClick={() => navigate('/arcade')} className="home-arcade-card mb-8 cursor-pointer group bg-gradient-to-r from-purple-900/30 via-pink-900/20 to-primary/20 border border-primary/30 hover:border-primary/60 p-4 sm:p-6 rounded-3xl transition-all shadow-lg flex items-center justify-between">
                                 <div className="flex items-center gap-4 min-w-0">
                                     <div className="p-3 bg-primary/20 text-primary rounded-2xl group-hover:scale-110 transition-transform"><IoGameControllerOutline size={28} /></div>
                                     <div className="min-w-0">
