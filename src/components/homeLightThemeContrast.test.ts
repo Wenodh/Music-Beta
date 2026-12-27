@@ -5,7 +5,7 @@ const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
 
 const getToken = (name: string): string => {
     const match = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`));
-    if (!match) throw new Error(`Missing ${name} token in ${selector}`);
+    if (!match) throw new Error(`Missing ${name} token in Home theme CSS`);
     return match[1];
 };
 
