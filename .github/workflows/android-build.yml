@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   build:
+    # Automatic build follows the version-bump commit; manual dispatch remains available.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[app-version-bump]')
     name: Android build
     runs-on: ubuntu-latest
     env:

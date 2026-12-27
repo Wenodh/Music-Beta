@@ -486,7 +486,7 @@ The local `recommendationTasteService.ts` derives a lightweight artist-affinity 
 
 ## CI trigger policy
 
-Automatic GitHub Actions workflows run on pushes to `main` only, so normal pull requests and feature-branch pushes do not consume CI runs. The Android and calling E2E workflows retain explicit manual dispatch for intentional checks; production/release automation is not triggered by feature branches.
+Automatic GitHub Actions workflows run only as a result of changes merged/pushed to `main`; pull requests and feature-branch pushes do not run pipelines. After each push to `main`, the app-version workflow increments the patch version and Android `versionCode`, updates `package.json` and `package-lock.json`, and creates a bot commit marked `[app-version-bump]`. Quality Checks, Android debug build and Calling E2E run on that version-bump commit so the generated artifacts contain the new About-screen version. The version-bump workflow ignores its own bot commit to prevent loops. Android and Calling E2E retain manual `workflow_dispatch` for intentional checks; signed release builds remain manually requested.
 
 
 ### Home light/dark theme contrast contract
