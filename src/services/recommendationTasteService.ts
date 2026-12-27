@@ -1,4 +1,3 @@
-import { supabase } from '../lib/supabase';
 import {
     getStoredFavoriteInteractions,
     getStoredListeningSessions,
@@ -81,12 +80,12 @@ const fromCloudEvent = (row: CloudListeningEvent, userId: string): StoredListeni
     cloudSyncedAt: 0,
 });
 
-const fetchCloudTasteEvents = async (userId: string): Promise<StoredListeningSession[]> => {
+const fetchCloudTasteEvents = async (supabaseClient: typeof import('../lib/supabase').supabase, userId: string): Promise<StoredListeningSession[]> => {
     const cutoff = new Date(Date.now() - PROFILE_LOOKBACK_DAYS * 86_400_000).toISOString();
     const events: StoredListeningSession[] = [];
 
     for (let offset = 0; offset < MAX_CLOUD_EVENTS; offset += CLOUD_PAGE_SIZE) {
-        const { data, error } = await supabase
+        const { data, error } = await supabaseClient
             .from('listening_events')
             .select('event_id,event_type,song_id,song_name,artist_name,album_name,image_url,duration_played_seconds,completion_percentage,playback_speed,event_timestamp,source,intent,end_reason,is_replay')
             .eq('user_id', userId)
@@ -207,8 +206,17 @@ export const rankRecommendationCandidates = <T>(
  * unavailable, signed-in users fall back to only their locally owned events.
  */
 export const getLocalTasteProfile = async (): Promise<TasteProfile> => {
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    const userId = !authError && user ? user.id : null;
+    let supabaseClient: typeof import('../lib/supabase').supabase | null = null;
+    let userId: string | null = null;
+    try {
+        const supabaseModule = await import('../lib/supabase');
+        supabaseClient = supabaseModule.supabase;
+        const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
+        userId = !authError && user ? user.id : null;
+    } catch (error) {
+        // Keep the pure local profile usable in tests and degraded/offline environments.
+        console.warn('[Recommendations] Auth context unavailable; using guest-local signals only:', error);
+    }
 
     if (cachedProfile && cachedProfile.userId === userId && cachedProfile.expiresAt > Date.now()) {
         return cachedProfile.profile;
@@ -221,9 +229,9 @@ export const getLocalTasteProfile = async (): Promise<TasteProfile> => {
     const scopedLocalEvents = filterEventsForProfileScope([...sessions, ...favorites], userId);
 
     let profileEvents = scopedLocalEvents;
-    if (userId) {
+    if (userId && supabaseClient) {
         try {
-            const cloudEvents = await fetchCloudTasteEvents(userId);
+            const cloudEvents = await fetchCloudTasteEvents(supabaseClient, userId);
             profileEvents = mergeTasteEvents(scopedLocalEvents, cloudEvents);
         } catch (error) {
             // The migration may not yet be deployed. Local owned events remain usable.
