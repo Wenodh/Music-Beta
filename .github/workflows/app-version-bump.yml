@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: app-version-bump-main
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   bump:
     # Ignore this workflow's own commit to prevent an infinite push loop.
-    if: "!contains(github.event.head_commit.message, '[app-version-bump]')"
+    if: ${{ !contains(github.event.head_commit.message, '[app-version-bump]') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -63,3 +64,11 @@ jobs:
           fi
           git commit -m "chore(release): bump app version [app-version-bump]"
           git push origin HEAD:main
+
+      - name: Dispatch main pipelines against the bumped version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run quality-checks.yml --ref main
+          gh workflow run android-build.yml --ref main -f release=false
+          gh workflow run calling-e2e.yml --ref main
