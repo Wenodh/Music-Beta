@@ -49,8 +49,8 @@ jobs:
           lock.version = pkg.version;
           if (lock.packages?.['']) lock.packages[''].version = pkg.version;
 
-          fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\\n`);
-          fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\\n`);
+          fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
+          fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
           console.log(`Prepared Vibe On ${pkg.version} (Android build ${pkg.androidVersionCode})`);
           NODE
       - name: Commit updated app version
