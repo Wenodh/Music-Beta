@@ -122,7 +122,7 @@ flowchart TD
 - [ ] Generate and install the signed 1.0.8 candidate; verify the upload certificate matches Play Console.
 - [ ] Upload the AAB to Play Console internal testing and complete release acceptance.
 
-**Release workflow:** PRs and `main` builds create a debug APK only. A matching version tag (for example `v1.0.8`) or manual workflow dispatch with the release option enabled creates signed APK/AAB artifacts. The workflow does not upload to Play Console automatically.
+**Release workflow:** Pull requests and feature-branch pushes do not run GitHub Actions. After each change reaches `main`, the version automation increments the patch version and Android `versionCode`; the automatic quality, Android debug and Calling E2E pipelines run against that updated version. Signed APK/AAB artifacts are produced only by an intentional manual Android workflow dispatch with the release option enabled. The workflow does not upload to Play Console automatically.
 
 ## 🚀 Phase 5 — Production readiness
 
@@ -209,9 +209,9 @@ sequenceDiagram
 
 - Native Media3 queue now owns background automatic track transitions; the app owner confirmed the lock/minimize auto-next scenario works.
 - Native notification/headset queue navigation and repeat/shuffle are implemented; continue the complete physical-device matrix before broad release.
-- Android candidate version is `1.0.8` / `versionCode 12`.
-- `versionName` and `versionCode` are both read from `package.json` (`version` and `androidVersionCode`); the About screen displays the same values.
-- Android CI now builds debug artifacts for PRs/main and signed APK/AAB artifacts only for matching version tags or explicitly requested manual release runs.
+- Android candidate baseline was `1.0.8` / `versionCode 12`; subsequent merges to `main` automatically increment both values.
+- `versionName` and `versionCode` are read from `package.json` (`version` and `androidVersionCode`); the About screen displays those values. A post-merge automation commit increments the patch version and build code for each change merged to `main`.
+- Automatic pipelines run only after a change reaches `main`; the version-bump commit is the trigger for quality checks, Android debug build and Calling E2E. Signed APK/AAB builds remain manual.
 - Play Console upload remains a deliberate manual approval step; no automatic store publication is configured.
 
 
