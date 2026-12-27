@@ -487,3 +487,13 @@ The local `recommendationTasteService.ts` derives a lightweight artist-affinity 
 ## CI trigger policy
 
 Automatic GitHub Actions workflows run on pushes to `main` only, so normal pull requests and feature-branch pushes do not consume CI runs. The Android and calling E2E workflows retain explicit manual dispatch for intentional checks; production/release automation is not triggered by feature branches.
+
+
+### Home light/dark theme contrast contract
+
+- Every Home page state (feed, loading, offline and feed-error) is wrapped in `.home-content`, which inherits semantic foreground tokens rather than relying on the browser's default text color.
+- Home light mode uses primary `#0f172a`, secondary `#475569` and muted `#64748b` on the light surface. Dark mode switches the same tokens to light foregrounds.
+- Legacy gray/slate/zinc/neutral muted-text utilities are normalized inside Home in light mode. Ordinary white paragraph/heading/span copy is also corrected; white remains valid for buttons, colored controls and image overlays.
+- Intentional dark promotional surfaces (currently the Arcade gradient) explicitly retain a light foreground.
+- When adding Home copy, prefer paired semantic classes (for example, `text-slate-900 dark:text-slate-100` and `text-slate-600 dark:text-slate-400`). Do not rely on a fixed `text-white` or low-contrast gray utility for ordinary text.
+- The regression test `src/components/homeLightThemeContrast.test.ts` checks the Home theme contract and verifies its light foreground tokens meet WCAG AA contrast against the Home light surface.
