@@ -1,6 +1,6 @@
 # 🗺️ Vibe On — Engineering Roadmap
 
-> **Last reviewed:** 16 December 2026  
+> **Last reviewed:** 27 December 2026  
 > **Scope:** Current repository implementation and active reliability/security work  
 > **Live work:** [PR #148 — Security, Android Playback & Runtime Resilience](https://github.com/Wenodh/Music-Beta/pull/148)
 
@@ -213,3 +213,21 @@ sequenceDiagram
 - `versionName` and `versionCode` are both read from `package.json` (`version` and `androidVersionCode`); the About screen displays the same values.
 - Android CI now builds debug artifacts for PRs/main and signed APK/AAB artifacts only for matching version tags or explicitly requested manual release runs.
 - Play Console upload remains a deliberate manual approval step; no automatic store publication is configured.
+
+
+## 🎧 Cross-device recommendation profiles — 27 Dec 2026
+
+<kbd>Implementation: committed to follow-up PR</kbd> <kbd>Supabase migration: not yet deployed</kbd> <kbd>Automated validation: pending</kbd>
+
+- [x] Load private cloud listening events for the authenticated account.
+- [x] Merge cloud events with locally pending events by immutable event ID to avoid double-counting.
+- [x] Keep guest events device-local and exclude them from signed-in profiles.
+- [x] Exclude other accounts' local events from the active account's taste profile.
+- [x] Bound cloud reads to 180 days / 2,000 events per refresh and cache the computed profile for 60 seconds.
+- [x] Fall back to account-owned local events if the cloud table is unavailable.
+- [ ] Apply `20261223000000_authenticated_listening_events.sql` to the intended Supabase project.
+- [ ] Validate cross-device profile continuity with two devices signed into the same account.
+- [ ] Validate guest-to-sign-in and account-switch isolation.
+- [ ] Add recommendation-quality measurement: recommendation-to-play conversion, early skips, saves, repeat listens and new-artist discovery.
+
+**Deployment boundary:** code can read the cloud table, but cross-device taste history remains inactive until the migration is applied. No guest events are uploaded or retroactively attached to an account.
