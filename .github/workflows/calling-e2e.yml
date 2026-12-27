@@ -8,6 +8,8 @@ on:
 
 jobs:
   browser-calling:
+    # Automatic E2E follows the version-bump commit created after a merge to main.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[app-version-bump]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
