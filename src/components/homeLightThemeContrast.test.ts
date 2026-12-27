@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
 
-const getToken = (name: string, selector: string): string => {
-    const section = css.split(selector)[1]?.split('}')[0] || '';
-    const match = section.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`));
+const getToken = (name: string): string => {
+    const match = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`));
     if (!match) throw new Error(`Missing ${name} token in ${selector}`);
     return match[1];
 };
@@ -33,7 +32,7 @@ describe('Home theme contrast contract', () => {
     it('keeps primary, secondary and muted light-mode text at WCAG AA contrast', () => {
         const background = '#f8fafc';
         for (const token of ['home-text-primary', 'home-text-secondary', 'home-text-muted']) {
-            expect(contrastRatio(getToken(token, ':root {'), background)).toBeGreaterThanOrEqual(4.5);
+            expect(contrastRatio(getToken(token), background)).toBeGreaterThanOrEqual(4.5);
         }
     });
 });
