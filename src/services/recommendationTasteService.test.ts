@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredListeningSession } from './listeningEventStore';
-import { buildTasteProfile, rankRecommendationCandidates } from './recommendationTasteService';
+import {
+    buildTasteProfile,
+    filterEventsForProfileScope,
+    mergeTasteEvents,
+    rankRecommendationCandidates,
+} from './recommendationTasteService';
 
 const event = (overrides: Partial<StoredListeningSession>): StoredListeningSession => ({
     id: 'event-1',
@@ -18,6 +23,26 @@ const event = (overrides: Partial<StoredListeningSession>): StoredListeningSessi
     ...overrides,
 });
 
+describe('taste profile event scope', () => {
+    it('keeps guest events local and excludes them from signed-in profiles', () => {
+        const events = [
+            event({ id: 'guest', ownerUserId: undefined }),
+            event({ id: 'account-a', ownerUserId: 'user-a' }),
+            event({ id: 'account-b', ownerUserId: 'user-b' }),
+        ];
+        expect(filterEventsForProfileScope(events, null).map((item) => item.id)).toEqual(['guest']);
+        expect(filterEventsForProfileScope(events, 'user-a').map((item) => item.id)).toEqual(['account-a']);
+    });
+
+    it('merges local and cloud copies by event ID without double counting', () => {
+        const local = event({ id: 'same', songName: 'Local copy' });
+        const cloud = event({ id: 'same', songName: 'Cloud copy', ownerUserId: 'user-a' });
+        const merged = mergeTasteEvents([local], [cloud]);
+        expect(merged).toHaveLength(1);
+        expect(merged[0].songName).toBe('Cloud copy');
+    });
+});
+
 describe('buildTasteProfile', () => {
     it('gives stronger preference to completed and replayed listening and favourites', () => {
         const now = 1_000_000;
@@ -32,7 +57,6 @@ describe('buildTasteProfile', () => {
         expect(profile.artistScores['artist c']).toBeGreaterThan(0);
         expect(profile.confidence).toBeGreaterThan(0);
     });
-
 
     it('discounts autoplay compared with intentional listening', () => {
         const profile = buildTasteProfile([
