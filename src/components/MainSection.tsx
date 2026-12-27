@@ -342,7 +342,7 @@ const MainSection: React.FC = () => {
                         return <DailyMix key={sectionId} />;
                     case 'arcade':
                         return (
-                            <motion.div key={sectionId} {...sectionProps} onClick={() => navigate('/arcade')} className="mb-8 cursor-pointer group bg-gradient-to-r from-purple-900/30 via-pink-900/20 to-primary/20 border border-primary/30 hover:border-primary/60 p-4 sm:p-6 rounded-3xl transition-all shadow-lg flex items-center justify-between">
+                            <motion.div key={sectionId} {...sectionProps} onClick={() => navigate('/arcade')} className="home-arcade-card mb-8 cursor-pointer group bg-gradient-to-r from-purple-900/30 via-pink-900/20 to-primary/20 border border-primary/30 hover:border-primary/60 p-4 sm:p-6 rounded-3xl transition-all shadow-lg flex items-center justify-between">
                                 <div className="flex items-center gap-4 min-w-0">
                                     <div className="p-3 bg-primary/20 text-primary rounded-2xl group-hover:scale-110 transition-transform"><IoGameControllerOutline size={28} /></div>
                                     <div className="min-w-0">
