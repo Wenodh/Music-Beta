@@ -177,3 +177,52 @@ input[type="range"]::-webkit-slider-thumb {
     color: #9ca3af !important;
   }
 }
+
+
+/*
+ * Home theme contract:
+ * Home content must use readable semantic foregrounds in both themes.
+ * Keep this scoped to Home so intentional dark player/overlay surfaces retain
+ * their own foreground colors. The text utility overrides also cover legacy
+ * gray classes still used by Home feed/error/empty states.
+ */
+:root {
+  --home-text-primary: #0f172a;
+  --home-text-secondary: #475569;
+  --home-text-muted: #64748b;
+}
+
+.dark {
+  --home-text-primary: #f8fafc;
+  --home-text-secondary: #cbd5e1;
+  --home-text-muted: #94a3b8;
+}
+
+.home-content {
+  color: var(--home-text-primary);
+}
+
+html:not(.dark) .home-content :is(
+  .text-gray-300,
+  .text-gray-400,
+  .text-gray-500,
+  .text-slate-300,
+  .text-slate-400,
+  .text-slate-500,
+  .text-zinc-400,
+  .text-zinc-500,
+  .text-neutral-400,
+  .text-neutral-500
+) {
+  color: var(--home-text-secondary) !important;
+}
+
+/* White is appropriate on controls and image overlays, not ordinary Home copy. */
+html:not(.dark) .home-content :is(p, h1, h2, h3, h4, span).text-white:not(button *) {
+  color: var(--home-text-primary) !important;
+}
+
+/* The Arcade promo intentionally sits on a dark translucent gradient. */
+html:not(.dark) .home-content .home-arcade-card .text-gray-300 {
+  color: #e2e8f0 !important;
+}
