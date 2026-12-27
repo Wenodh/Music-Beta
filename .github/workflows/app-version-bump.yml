@@ -1,0 +1,65 @@
+name: App Version Bump
+
+on:
+  # A merge/push to main advances the app version before the main pipelines run.
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-version-bump-main
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    # Ignore this workflow's own commit to prevent an infinite push loop.
+    if: "!contains(github.event.head_commit.message, '[app-version-bump]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Increment app patch version and Android build code
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const packagePath = 'package.json';
+          const lockPath = 'package-lock.json';
+          const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+          const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+
+          const parts = String(pkg.version).split('.').map(Number);
+          if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part) || part < 0)) {
+            throw new Error(`Expected a stable semver version, received: ${pkg.version}`);
+          }
+
+          parts[2] += 1;
+          pkg.version = parts.join('.');
+          pkg.androidVersionCode = Number(pkg.androidVersionCode) + 1;
+          if (!Number.isSafeInteger(pkg.androidVersionCode) || pkg.androidVersionCode <= 0) {
+            throw new Error('androidVersionCode must be a positive safe integer');
+          }
+
+          lock.version = pkg.version;
+          if (lock.packages?.['']) lock.packages[''].version = pkg.version;
+
+          fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\\n`);
+          fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\\n`);
+          console.log(`Prepared Vibe On ${pkg.version} (Android build ${pkg.androidVersionCode})`);
+          NODE
+      - name: Commit updated app version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No version changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(release): bump app version [app-version-bump]"
+          git push origin HEAD:main
