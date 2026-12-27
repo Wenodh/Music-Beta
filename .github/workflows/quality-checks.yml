@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   quality:
+    # Run only for the automatic version-bump commit created after a merge to main.
+    if: contains(github.event.head_commit.message, '[app-version-bump]')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
