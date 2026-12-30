@@ -65,11 +65,66 @@ export interface FetchOptions {
     forceRefresh?: boolean;
 }
 
+interface ProviderPayloadDiagnostics {
+    provider: string;
+    endpoint: string;
+    httpStatus?: number;
+    contentType?: string;
+    bodyType: string;
+    topLevelKeys: string[];
+    dataType?: string;
+    dataKeys?: string[];
+    collectionLengths?: Record<string, number>;
+    approximateBytes?: number;
+}
+
+/** Return structural metadata only; never include payload values or search terms in diagnostics. */
+const describeProviderPayload = (payload: any, response: any, provider: string, endpoint: string): ProviderPayloadDiagnostics => {
+    const isObject = payload !== null && typeof payload === 'object' && !Array.isArray(payload);
+    const nested = isObject && payload.data && typeof payload.data === 'object' ? payload.data : undefined;
+    const collections: Record<string, number> = {};
+    const inspectCollections = (value: any) => {
+        if (!value || typeof value !== 'object') return;
+        for (const key of ['results', 'songs', 'albums', 'playlists', 'artists', 'items', 'list']) {
+            if (Array.isArray(value[key])) collections[key] = value[key].length;
+        }
+    };
+    inspectCollections(payload);
+    inspectCollections(nested);
+    let approximateBytes: number | undefined;
+    try { approximateBytes = JSON.stringify(payload)?.length; } catch { /* Ignore non-serializable payloads. */ }
+    const contentType = response?.headers?.['content-type'] ?? response?.headers?.get?.('content-type');
+    return {
+        provider,
+        endpoint: endpoint.split('?')[0],
+        httpStatus: typeof response?.status === 'number' ? response.status : undefined,
+        contentType: typeof contentType === 'string' ? contentType.slice(0, 100) : undefined,
+        bodyType: Array.isArray(payload) ? 'array' : payload === null ? 'null' : typeof payload,
+        topLevelKeys: isObject ? Object.keys(payload).slice(0, 20) : [],
+        dataType: payload?.data === null ? 'null' : Array.isArray(payload?.data) ? 'array' : typeof payload?.data,
+        dataKeys: nested && !Array.isArray(nested) ? Object.keys(nested).slice(0, 20) : undefined,
+        collectionLengths: Object.keys(collections).length ? collections : undefined,
+        approximateBytes,
+    };
+};
+
 /** A provider returned HTTP success but its body did not match a supported music API shape. */
 class InvalidProviderPayloadError extends Error {
-    constructor(provider: string) {
-        super(`Malformed payload from ${provider}`);
+    public readonly diagnostics: ProviderPayloadDiagnostics;
+    constructor(diagnostics: ProviderPayloadDiagnostics) {
+        const summary = [
+            `provider=${diagnostics.provider}`,
+            `status=${diagnostics.httpStatus ?? 'unknown'}`,
+            `bodyType=${diagnostics.bodyType}`,
+            `topKeys=${diagnostics.topLevelKeys.join(',') || 'none'}`,
+            `dataType=${diagnostics.dataType ?? 'none'}`,
+            `dataKeys=${diagnostics.dataKeys?.join(',') || 'none'}`,
+            `collections=${JSON.stringify(diagnostics.collectionLengths ?? {})}`,
+            `bytes~=${diagnostics.approximateBytes ?? 'unknown'}`,
+        ].join('; ');
+        super(`Malformed payload from ${diagnostics.provider} (${summary})`);
         this.name = 'InvalidProviderPayloadError';
+        this.diagnostics = diagnostics;
     }
 }
 
@@ -434,7 +489,11 @@ export class MusicApiService {
                             signal: controller.signal,
                         });
                         const normalized = this.normalizeResponse(response.data);
-                        if (!normalized) throw new InvalidProviderPayloadError(provider.name);
+                        if (!normalized) {
+                            throw new InvalidProviderPayloadError(
+                                describeProviderPayload(response.data, response, provider.name, cleanPath)
+                            );
+                        }
                         this.recordProviderSuccess(provider.name);
                         await this.persistEntry(key, normalized);
                         return { data: normalized as T, isCached: false, provider: provider.name };
@@ -450,7 +509,12 @@ export class MusicApiService {
                             const action = nextProvider
                                 ? `trying ${nextProvider.name}`
                                 : 'no providers remain';
-                            console.warn(`[MusicApiService] ${provider.name} returned an unsupported response shape; ${action}.`);
+                            console.warn('[MusicApiService] Provider payload rejected', {
+                                ...error.diagnostics,
+                                nextProvider: nextProvider?.name ?? null,
+                                action,
+                                attempt: attempt + 1,
+                            });
                             break;
                         }
                         const status = error?.response?.status;
