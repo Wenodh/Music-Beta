@@ -4,8 +4,6 @@ import { getConfiguredCacheTtl } from '../features/home/homePreferences';
 
 export const PRIMARY_API_BASE = 'https://jiosaavn-api-cyan-theta.vercel.app';
 export const SECONDARY_API_BASE = 'https://elitejiosaavn-api.vercel.app';
-// Independent JioSaavn API implementation used only after both configured hosts fail.
-export const TERTIARY_API_BASE = 'https://saavn.sumit.co';
 
 interface CacheEntry<T> {
     key: string;
@@ -155,8 +153,8 @@ export class MusicApiService {
     private inFlightRequests = new Map<string, InFlightEntry>();
     private lastAccessWriteAt = new Map<string, number>();
     private snapshotWriteTimer: ReturnType<typeof setTimeout> | null = null;
-    private providerFailureCount: Record<string, number> = { primary: 0, secondary: 0, tertiary: 0 };
-    private providerCooldownUntil: Record<string, number> = { primary: 0, secondary: 0, tertiary: 0 };
+    private providerFailureCount: Record<string, number> = { primary: 0, secondary: 0 };
+    private providerCooldownUntil: Record<string, number> = { primary: 0, secondary: 0 };
     private storageReady: Promise<void>;
     private metrics = {
         logicalRequests: 0,
@@ -461,7 +459,6 @@ export class MusicApiService {
             const providers = [
                 { name: 'primary', base: PRIMARY_API_BASE },
                 { name: 'secondary', base: SECONDARY_API_BASE },
-                { name: 'tertiary', base: TERTIARY_API_BASE },
             ];
             const availableProviders = providers.filter((provider) => !this.isProviderCoolingDown(provider.name));
             if (availableProviders.length === 0) {
