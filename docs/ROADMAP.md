@@ -244,3 +244,12 @@ sequenceDiagram
 - [x] Add context-based Explorer queues: intentional selection replaces the old queue, starts the selected track first and preserves the following collection order.
 - [x] Prevent collection-page navigation from overwriting the active playback queue.
 - [ ] Validate automatic next-track playback from Search, Explore, Artist, Album and Playlist on Android and web.
+
+
+## 🔎 Search filter persistence — 30 Dec 2026
+
+- [x] Preserve the selected category when the search query changes.
+- [x] Keep All, Songs, Albums, Artists and Playlists tabs visible even when a category has zero matches.
+- [x] Show a clear empty state for a selected category with no matches.
+- [x] Continue resetting pagination and aborting stale load-more requests on each new query.
+- [ ] Validate changing queries while each category filter is selected on web and Android.

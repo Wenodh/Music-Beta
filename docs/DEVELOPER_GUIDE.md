@@ -511,3 +511,11 @@ Automatic GitHub Actions workflows run only as a result of changes merged/pushed
 - Replace the old queue with the selected song followed by the remaining tracks in the source collection's order. Do not include tracks before the selected item.
 - Do not dispatch `setSongs` merely because a collection page was opened; browsing must not replace the active queue.
 - Keep the selected track's resolved media data while retaining the source collection's following tracks for automatic continuation.
+
+
+### Search filter persistence
+
+- Keep the selected Search category (All, Songs, Albums, Artists or Playlists) when the query changes; typing a new query must not silently switch the user back to All.
+- Reset pagination, exhaustion and in-flight load-more state for each new query, but do not reset the category selection.
+- Keep all category tabs visible, including categories with zero matches, so users can switch filters consistently between searches.
+- Show a category-specific empty state when the selected filter has no matches.
