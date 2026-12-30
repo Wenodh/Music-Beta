@@ -23,6 +23,7 @@ import { extractImageUrl } from '../utils/imageUtils';
 import { showToast } from '../features/ui/uiSlice';
 import { downloadManager, DownloadJob, DownloadSummary } from '../services/downloadManager';
 import { Song } from '../types/music';
+import { compareLibraryText } from '../utils/librarySort';
 
 const Library: React.FC = () => {
     const { favorites, playlists, downloadedIds } = useAppSelector((state) => state.library);
@@ -352,8 +353,8 @@ const Library: React.FC = () => {
                     }>
                         {offlineSongs.length > 0 ? (
                             [...offlineSongs].sort((a, b) => {
-                                if (sortBy === 'name') return a.name.localeCompare(b.name);
-                                if (sortBy === 'artist') return a.primaryArtists.localeCompare(b.primaryArtists);
+                                if (sortBy === 'name') return compareLibraryText(a.name, b.name);
+                                if (sortBy === 'artist') return compareLibraryText(a.primaryArtists, b.primaryArtists);
                                 return 0;
                             }).map((song) => {
                                 const isCurrent = currentSong?.id === song.id;
@@ -516,8 +517,8 @@ const Library: React.FC = () => {
                     }>
                         {favorites.length > 0 ? (
                             [...favorites].sort((a, b) => {
-                                if (sortBy === 'name') return a.name.localeCompare(b.name);
-                                if (sortBy === 'artist') return a.primaryArtists.localeCompare(b.primaryArtists);
+                                if (sortBy === 'name') return compareLibraryText(a.name, b.name);
+                                if (sortBy === 'artist') return compareLibraryText(a.primaryArtists, b.primaryArtists);
                                 // Default 'date' (Recently Added): newest added first
                                 const timeA = a.addedAt ? new Date(a.addedAt).getTime() : 0;
                                 const timeB = b.addedAt ? new Date(b.addedAt).getTime() : 0;
@@ -617,7 +618,7 @@ const Library: React.FC = () => {
                     </motion.button>
 
                     {[...playlists].sort((a, b) => {
-                        if (sortBy === 'name') return a.name.localeCompare(b.name);
+                        if (sortBy === 'name') return compareLibraryText(a.name, b.name);
                         return 0;
                     }).map((playlist) => (
                         <motion.div
