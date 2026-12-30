@@ -49,7 +49,7 @@ export interface MusicPlayerState {
             timestamp: number;
         };
     };
-    visualizerStyle: 'bars' | 'waveform' | 'particles' | 'circular' | 'pixel';
+    visualizerStyle: 'none' | 'bars' | 'waveform' | 'particles' | 'circular' | 'pixel';
     repeatMode: 'none' | 'all' | 'one';
     shuffle: boolean;
     playbackSpeed: 0.75 | 1.0 | 1.25 | 1.5 | 2.0;
