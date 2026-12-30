@@ -58,6 +58,49 @@ describe('MusicApiService Fallback & Caching', () => {
         expect(result.data.data.results[0].name).toBe('Tertiary Song');
     });
 
+    it('should log safe structural diagnostics for malformed provider payloads without logging search terms', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            (axios.get as any)
+                .mockResolvedValueOnce({
+                    status: 200,
+                    headers: { 'content-type': 'application/json' },
+                    data: { status: 'SUCCESS', message: 'do not log this value', data: { unexpected: true, requestId: 'abc-123' } },
+                })
+                .mockResolvedValueOnce({
+                    status: 200,
+                    headers: { 'content-type': 'text/html' },
+                    data: '<html>provider maintenance</html>',
+                })
+                .mockResolvedValueOnce({
+                    data: { status: 'SUCCESS', data: [{ id: 'ok', title: 'Recovered' }] },
+                });
+
+            const result = await service.fetchWithFallback('/api/search/songs?query=private-search-term');
+
+            expect(result.provider).toBe('tertiary');
+            const diagnostic = warn.mock.calls[0][1] as Record<string, unknown>;
+            expect(diagnostic).toMatchObject({
+                provider: 'primary',
+                endpoint: '/api/search/songs',
+                httpStatus: 200,
+                contentType: 'application/json',
+                bodyType: 'object',
+                topLevelKeys: ['status', 'message', 'data'],
+                dataType: 'object',
+                dataKeys: ['unexpected', 'requestId'],
+                nextProvider: 'secondary',
+                attempt: 1,
+            });
+            const logs = JSON.stringify(warn.mock.calls);
+            expect(logs).not.toContain('private-search-term');
+            expect(logs).not.toContain('do not log this value');
+            expect(logs).not.toContain('abc-123');
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
     it('should immediately fall back when the primary provider returns a malformed payload', async () => {
         (axios.get as any)
             .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: { value: true } } })
