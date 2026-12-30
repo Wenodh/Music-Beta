@@ -10,6 +10,7 @@ interface VisualizerProps {
 const Visualizer: React.FC<VisualizerProps> = ({ audioRefs, isPlaying }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const requestRef = useRef<number | undefined>(undefined);
+    const lastFrameTimeRef = useRef(0);
     const smoothedValuesRef = useRef<number[]>([]);
     const peaksRef = useRef<number[]>([]);
     const particlesRef = useRef<any[]>([]);
@@ -18,6 +19,7 @@ const Visualizer: React.FC<VisualizerProps> = ({ audioRefs, isPlaying }) => {
 
     // Cache accent color to avoid getComputedStyle in the animation loop
     useEffect(() => {
+        if (visualizerStyle === 'none') return;
         const updateAccentColor = () => {
             const color = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim();
             if (color) accentColorRef.current = color;
@@ -25,32 +27,37 @@ const Visualizer: React.FC<VisualizerProps> = ({ audioRefs, isPlaying }) => {
         updateAccentColor();
         const interval = setInterval(updateAccentColor, 1000);
         return () => clearInterval(interval);
-    }, []);
+    }, [visualizerStyle]);
 
     useEffect(() => {
-        if (isPlaying) {
+        const needsAudioEngine = visualizerStyle !== 'none' || equalizerSettings.enabled;
+        if (isPlaying && needsAudioEngine) {
             audioEngine.initContext();
             audioEngine.resume();
         }
 
         const handleFirstInteraction = () => {
-            audioEngine.initContext();
-            audioEngine.resume();
+            if (needsAudioEngine) {
+                audioEngine.initContext();
+                audioEngine.resume();
+            }
             document.removeEventListener('click', handleFirstInteraction);
         };
 
-        document.addEventListener('click', handleFirstInteraction);
+        if (needsAudioEngine && !isPlaying) document.addEventListener('click', handleFirstInteraction);
 
         return () => {
             document.removeEventListener('click', handleFirstInteraction);
         };
-    }, [isPlaying]);
+    }, [isPlaying, visualizerStyle, equalizerSettings.enabled]);
 
     useEffect(() => {
         audioEngine.updateEqualizer(equalizerSettings.bands, equalizerSettings.enabled);
     }, [equalizerSettings]);
 
     useEffect(() => {
+        if (visualizerStyle === 'none' || !isPlaying || document.hidden) return;
+
         const canvas = canvasRef.current;
         const sharedAnalyser = audioEngine.getAnalyser();
         const sharedContext = audioEngine.getAudioContext();
@@ -62,8 +69,11 @@ const Visualizer: React.FC<VisualizerProps> = ({ audioRefs, isPlaying }) => {
         const bufferLength = sharedAnalyser.frequencyBinCount;
         const dataArray = new Uint8Array(bufferLength);
 
-        const draw = () => {
+        const frameInterval = visualizerStyle === 'bars' ? 1000 / 15 : 1000 / 30;
+        const draw = (timestamp = 0) => {
             requestRef.current = requestAnimationFrame(draw);
+            if (document.hidden || timestamp - lastFrameTimeRef.current < frameInterval) return;
+            lastFrameTimeRef.current = timestamp;
             sharedAnalyser.getByteFrequencyData(dataArray);
 
             const dpr = window.devicePixelRatio || 1;
@@ -322,7 +332,19 @@ const Visualizer: React.FC<VisualizerProps> = ({ audioRefs, isPlaying }) => {
             }
         };
 
-        if (isPlaying) {
+        const handleVisibilityChange = () => {
+            if (document.hidden) {
+                if (requestRef.current !== undefined) cancelAnimationFrame(requestRef.current);
+                requestRef.current = undefined;
+                ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+            } else if (isPlaying) {
+                lastFrameTimeRef.current = 0;
+                draw();
+            }
+        };
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        if (isPlaying && !document.hidden) {
             if (sharedContext?.state === 'suspended') {
                 sharedContext.resume();
             }
@@ -334,11 +356,15 @@ const Visualizer: React.FC<VisualizerProps> = ({ audioRefs, isPlaying }) => {
         }
 
         return () => {
-            if (requestRef.current) {
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            if (requestRef.current !== undefined) {
                 cancelAnimationFrame(requestRef.current);
+                requestRef.current = undefined;
             }
         };
     }, [isPlaying, visualizerStyle]);
+
+    if (visualizerStyle === 'none') return null;
 
     return (
         <div className="relative w-full h-full">
