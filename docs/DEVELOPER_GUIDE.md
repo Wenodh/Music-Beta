@@ -523,3 +523,20 @@ Automatic GitHub Actions workflows run only as a result of changes merged/pushed
 - Reset pagination, exhaustion and in-flight load-more state for each new query, but do not reset the category selection.
 - Keep all category tabs visible, including categories with zero matches, so users can switch filters consistently between searches.
 - Show a category-specific empty state when the selected filter has no matches.
+
+
+## Music API provider failure classification and fallback
+
+```text
+Provider request
+  ├─ Valid supported payload → normalize, cache and reset that provider's failure counter
+  ├─ HTTP 2xx with unsupported payload → classify as invalid response, do not retry or trip network breaker, try alternate provider
+  ├─ Network / timeout / retryable 5xx → bounded retry, then count provider failure and try alternate provider
+  ├─ HTTP 429 → respect Retry-After when practical; do not wait excessively in an interactive request
+  ├─ Non-retryable 4xx → do not retry or count as provider instability
+  └─ Cancellation → stop immediately without counting a provider failure
+
+If neither provider supplies a valid response, serve stale cached data when available; otherwise surface the last provider error.
+```
+
+Malformed payloads are tracked separately through the `invalidProviderResponses` metric. They are not network failures and must never increment the provider circuit-breaker counter. Keep response validation strict: do not cache or normalize arbitrary non-empty objects as successful music results. Regression coverage lives in `src/services/musicApiService.test.ts`.
