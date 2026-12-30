@@ -17,6 +17,7 @@ import { openPlaylistModal, setEqualizerOpen } from '../features/ui/uiSlice';
 import Visualizer from './Visualizer';
 import ProgressScrubber from './ProgressScrubber';
 import VolumeSlider from './VolumeSlider';
+import { isExpandedPlayerLightTheme } from '../utils/expandedPlayerTheme';
 import Lyrics from './Lyrics';
 import { QueueContent } from './QueueContent';
 import { useBackHandler } from '../hooks/useBackHandler';
@@ -62,7 +63,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     const { favorites } = useAppSelector(state => state.library);
     const { theme } = useAppSelector(state => state.ui);
     // OLED remains dark even if an inconsistent persisted theme value is encountered.
-    const isLightTheme = !theme.darkMode && !theme.isOled;
+    const isLightTheme = isExpandedPlayerLightTheme(theme);
     const { isJoined } = useAppSelector(state => state.session);
 
     // States for overlays
