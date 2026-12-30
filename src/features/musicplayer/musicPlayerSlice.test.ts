@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextSong, playMusic, playFromContext, prevSong, setCurrentTime, setSongs } from './musicPlayerSlice';
+import { nextSong, playMusic, playFromContext, prevSong, setCurrentTime, setSongs, setVisualizerStyle } from './musicPlayerSlice';
 import reducer from './musicPlayerSlice';
 import { Song, MusicPlayerState } from '../../types/music';
 
@@ -10,6 +10,17 @@ const withQueue = (currentId: string, position: number): MusicPlayerState => {
     state = reducer(state, playMusic({ ...song(currentId), forcePlay: true }));
     return reducer(state, setCurrentTime(position));
 };
+
+describe('musicPlayerSlice visualizer defaults', () => {
+    it('defaults new player state to no visualizer', () => {
+        expect(reducer(undefined, { type: 'test/init' }).visualizerStyle).toBe('none');
+    });
+
+    it('allows a user-selected visualizer mode', () => {
+        const state = reducer(undefined, setVisualizerStyle('waveform'));
+        expect(state.visualizerStyle).toBe('waveform');
+    });
+});
 
 describe('musicPlayerSlice track position', () => {
     it('resets the old position when advancing to the next track', () => {
