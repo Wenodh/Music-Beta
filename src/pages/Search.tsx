@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAppSelector, useAppDispatch } from '../hooks/redux';
-import { setSearchedSongs } from '../features/musicplayer/musicPlayerSlice';
+import { setSearchedSongs, clearSearchState } from '../features/musicplayer/musicPlayerSlice';
 import { musicApiService } from '../services/musicApiService';
 import { IoSearchOutline } from 'react-icons/io5';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -188,20 +188,12 @@ const SearchPage: React.FC = () => {
                     </div>
                     <h3 className="text-xl font-bold mb-2">Search Error</h3>
                     <p className="text-sm text-gray-600 dark:text-gray-400 max-w-sm mb-6">{searchError}</p>
-                    {searchQuery && (
-                        <button
-                            onClick={() => {
-                                const input = document.querySelector('input[type="text"]') as HTMLInputElement;
-                                if (input) {
-                                    input.focus();
-                                    input.dispatchEvent(new Event('input', { bubbles: true }));
-                                }
-                            }}
-                            className="px-6 py-2.5 bg-primary text-white text-xs font-bold rounded-xl shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all"
-                        >
-                            Retry Search
-                        </button>
-                    )}
+                    <button
+                        onClick={() => dispatch(clearSearchState())}
+                        className="px-6 py-2.5 bg-primary text-white text-xs font-bold rounded-xl shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all"
+                    >
+                        Clear Search
+                    </button>
                 </div>
             ) : !hasResults ? (
                 <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
