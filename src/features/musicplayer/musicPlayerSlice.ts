@@ -33,7 +33,7 @@ const initialState: MusicPlayerState = {
     dailyMix: [],
     lastDailyMixUpdate: 0,
     recommendationsCache: {},
-    visualizerStyle: 'bars',
+    visualizerStyle: 'none',
     repeatMode: 'none',
     shuffle: false,
     playbackSpeed: 1.0,
