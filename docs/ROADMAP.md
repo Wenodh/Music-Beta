@@ -303,6 +303,8 @@ sequenceDiagram
 - [x] Keep provider priority deterministic and skip providers whose circuit breakers are cooling down.
 - [x] Count fallback attempts consistently for every provider after the primary.
 - [x] Make malformed-payload diagnostics name the next provider, or clearly state when no providers remain.
+- [x] Add structured, privacy-safe diagnostics (HTTP status, content type, body type, schema keys, collection counts, approximate size, endpoint path and attempt) without logging response values or search terms.
+- [x] Add regression coverage proving malformed payload diagnostics contain useful shape metadata but no user query or response values.
 - [x] Preserve stale-cache fallback when all three providers fail.
 - [x] Add regression coverage for primary + secondary malformed responses followed by a valid tertiary response.
 - [x] Extend malformed-response breaker coverage to all three providers.
