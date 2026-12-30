@@ -311,3 +311,20 @@ sequenceDiagram
 - [ ] Run focused Vitest, lint, typecheck and production build on the PR head.
 
 **Operational boundary:** Vibe On uses only the primary and secondary public JioSaavn API hosts. Both are unofficial external dependencies and have no availability SLA. Do not silently add another provider; evaluate a Vibe On-controlled proxy if reliability remains insufficient.
+
+
+## 🎚️ Visualizer performance — 30 Dec 2026
+
+<kbd>Implementation: committed to the active PR #148 branch</kbd> <kbd>Automated validation: pending</kbd> <kbd>Physical-device validation: pending</kbd>
+
+- [x] Default new player state to `None` while retaining previously persisted visualizer selections.
+- [x] Add an explicit `None` option to desktop, compact-player and expanded-player visualizer controls.
+- [x] Avoid visualizer-only Web Audio initialization and analyser reads when `None` is selected; preserve Web Audio initialization when the equalizer requires it.
+- [x] Throttle Bars rendering to approximately 15 FPS and other existing visual styles to approximately 30 FPS.
+- [x] Pause canvas drawing while the document is backgrounded and resume when it becomes visible.
+- [x] Add reducer regression coverage for the default and explicit visualizer selection.
+- [ ] Run unit tests, lint, typecheck and production build on the current PR head.
+- [ ] Install the debug APK and profile playback/UI smoothness on a low-end Android device.
+- [ ] Implement native Media3 audio-session visualizer integration separately if native visualizer effects are still required; the current canvas visualizer is Web Audio-based and does not receive Media3 audio-session data.
+
+**Performance boundary:** `None` disables visualizer work; it does not disable the equalizer. Bars is the lightweight visual option. No automatic hardware-tier detection is introduced until representative device profiling establishes reliable thresholds.
