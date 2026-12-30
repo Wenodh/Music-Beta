@@ -8,6 +8,7 @@
 - [x] Add a soft light-mode background while retaining the album-art glow and visualizer experience.
 - [x] Adapt primary/secondary text, volume control, progress track, action sheets and nested Lyrics, Queue and Track Info surfaces.
 - [x] Preserve the immersive dark appearance and keep OLED mode dark.
+- [x] Add regression tests for Light, Dark and OLED theme selection.
 - [ ] Run lint, typecheck, unit tests, web build and Android build on the updated branch.
 - [ ] Verify Light/Dark/OLED switching and all nested overlays on a physical Android device.
 
