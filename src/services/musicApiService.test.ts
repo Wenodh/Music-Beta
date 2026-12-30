@@ -52,6 +52,7 @@ describe('MusicApiService Fallback & Caching', () => {
         expect(String((axios.get as any).mock.calls[0][0])).toContain('jiosaavn-api-cyan-theta');
         expect(String((axios.get as any).mock.calls[1][0])).toContain('elitejiosaavn-api');
     });
+
     it('should log safe structural diagnostics for malformed provider payloads without logging search terms', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         try {
@@ -66,9 +67,7 @@ describe('MusicApiService Fallback & Caching', () => {
                     headers: { 'content-type': 'text/html' },
                     data: '<html>provider maintenance</html>',
                 })
-                .mockResolvedValueOnce({
-                    data: { status: 'SUCCESS', data: [{ id: 'ok', title: 'Recovered' }] },
-                });
+                ;
 
             const result = await service.fetchWithFallback('/api/search/songs?query=private-search-term');
 
@@ -117,8 +116,7 @@ describe('MusicApiService Fallback & Caching', () => {
             for (let index = 0; index < 3; index += 1) {
                 (axios.get as any)
                     .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } })
-                    .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } })
-                    ;
+                    .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } });
 
                 await expect(service.fetchWithFallback(`/api/search/songs?query=invalid-${index}`))
                     .rejects.toThrow('Malformed payload from secondary');
