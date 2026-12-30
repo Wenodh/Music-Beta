@@ -110,9 +110,9 @@ flowchart TD
 
 **Known boundary:** browser quota estimates are advisory; IndexedDB writes remain authoritative. Push delivery is not implemented and must fail closed.
 
-## 📦 Android release candidate — 1.0.8
+## 📦 Android release candidate — 1.0.9
 
-- [x] Align `package.json` and `package-lock.json` to `1.0.8`.
+- [x] Align `package.json` and `package-lock.json` to `1.0.9`.
 - [x] Make Gradle derive `versionName` from root `package.json`.
 - [x] Increment Android `versionCode` to `12`.
 - [x] Separate unsigned debug CI builds from signed release builds.
@@ -209,7 +209,7 @@ sequenceDiagram
 
 - Native Media3 queue now owns background automatic track transitions; the app owner confirmed the lock/minimize auto-next scenario works.
 - Native notification/headset queue navigation and repeat/shuffle are implemented; continue the complete physical-device matrix before broad release.
-- Android candidate baseline was `1.0.8` / `versionCode 12`; subsequent merges to `main` automatically increment both values.
+- Android candidate baseline was `1.0.9` / `versionCode 13`; subsequent merges to `main` automatically increment both values.
 - `versionName` and `versionCode` are read from `package.json` (`version` and `androidVersionCode`); the About screen displays those values. A post-merge automation commit increments the patch version and build code for each change merged to `main`.
 - Automatic pipelines run only after a change reaches `main`; the version-bump commit is the trigger for quality checks, Android debug build and Calling E2E. Signed APK/AAB builds remain manual.
 - Play Console upload remains a deliberate manual approval step; no automatic store publication is configured.
@@ -231,3 +231,13 @@ sequenceDiagram
 - [ ] Add recommendation-quality measurement: recommendation-to-play conversion, early skips, saves, repeat listens and new-artist discovery.
 
 **Deployment boundary:** code can read the cloud table, but cross-device taste history remains inactive until the migration is applied. No guest events are uploaded or retroactively attached to an account.
+
+## 📥 Offline Library and mobile downloads — 30 Dec 2026
+
+- [x] Make Library name/artist sorting safe when offline or provider metadata is missing.
+- [x] Use the same null-safe text comparator in offline, favorites and playlist sorting.
+- [x] Add **Download for offline** to the expanded mobile player's More action sheet.
+- [x] Route current-track downloads through the shared download manager and IndexedDB offline storage rather than a temporary browser download.
+- [ ] Validate artist sorting with incomplete offline metadata on Android.
+- [ ] Validate current-track download from the expanded mobile player, then confirm it appears in Library → Offline and plays in airplane mode.
+- [x] Align app version to `1.0.9` / Android `versionCode 13`.
