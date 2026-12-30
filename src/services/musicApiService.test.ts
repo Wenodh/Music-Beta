@@ -27,6 +27,26 @@ describe('MusicApiService Fallback & Caching', () => {
         expect(result.isCached).toBe(false);
     });
 
+    it('accepts the primary global-search schema with nested category results', async () => {
+        const payload = {
+            success: true,
+            data: {
+                topQuery: { results: [{ id: '599452', title: 'Imagine Dragons', type: 'artist' }], position: 0 },
+                songs: { results: [{ id: 'BeXBcbVK', title: 'Believer', type: 'song' }], position: 2 },
+                albums: { results: [{ id: '33436571', title: 'Bones', type: 'album' }], position: 4 },
+                artists: { results: [{ id: '4992352', title: 'Kygo & Imagine Dragons', type: 'artist' }], position: 5 },
+                playlists: { results: [{ id: '154025790', title: "Let's Play - Imagine Dragons", type: 'playlist' }], position: 1 },
+            },
+        };
+        (axios.get as any).mockResolvedValueOnce({ data: payload });
+
+        const result = await service.fetchWithFallback('/api/search?query=Imagine%20Dragons');
+
+        expect(result.provider).toBe('primary');
+        expect(result.data).toEqual(payload);
+        expect(axios.get).toHaveBeenCalledTimes(1);
+    });
+
     it('should fallback to secondary provider when primary fails', async () => {
         (axios.get as any)
             .mockRejectedValueOnce(new Error('Primary network error'))
