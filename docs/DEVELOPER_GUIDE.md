@@ -35,6 +35,10 @@ flowchart TB
   SERVICES --> LOGS[Sanitized diagnostics]
 ```
 
+### Search state and clearing
+
+Search UI state is shared through the `musicPlayer` Redux slice. Use `clearSearchState()` whenever a user dismisses or clears a search: it resets results, query, loading and error together. The navbar input mirrors the shared query and cancels its debounce/in-flight request when another screen clears it. Avoid clearing only `searchedSongs` because a stale `searchError` or query can keep the search overlay visible across routes.
+
 ## 🏗️ Technical Architecture Overview
 
 Vibe On is a high-performance, hybrid single-page application built on a modern web stack and wrapped for native mobile platforms using Capacitor.

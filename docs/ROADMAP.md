@@ -1,6 +1,6 @@
 # 🗺️ Vibe On — Engineering Roadmap
 
-> **Last reviewed:** 27 December 2026  
+> **Last reviewed:** 30 December 2026  
 > **Scope:** Current repository implementation and active reliability/security work  
 > **Live work:** [PR #148 — Security, Android Playback & Runtime Resilience](https://github.com/Wenodh/Music-Beta/pull/148)
 
@@ -33,6 +33,18 @@ flowchart TD
   class P2,P3,P4 progress
   class P5 planned
 ```
+
+## 🔎 Search clear-state reliability — 30 Dec 2026
+
+<kbd>Implementation: committed to search-fix branch on PR #148</kbd> <kbd>Automated validation: pending</kbd>
+
+- [x] Add one Redux action that clears search results, query, loading state and error state atomically.
+- [x] Use the shared reset action from the navbar search overlay, route-change cleanup and dedicated Search error screen.
+- [x] Synchronize the navbar's controlled input with global search state; cancel debounce and abort an in-flight request when search is cleared elsewhere.
+- [x] Add reducer regression coverage proving a failed search and stale results are fully cleared.
+- [ ] Run lint, typecheck, unit tests and Android build on the updated PR head.
+
+**Expected behavior:** Clear dismisses the failed search everywhere, empties the search field, and prevents a late response from restoring the previous error/results.
 
 ## 🔐 Phase 1 — Security hardening
 
