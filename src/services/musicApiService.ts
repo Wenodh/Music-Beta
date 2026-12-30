@@ -63,6 +63,14 @@ export interface FetchOptions {
     forceRefresh?: boolean;
 }
 
+/** A provider returned HTTP success but its body did not match a supported music API shape. */
+class InvalidProviderPayloadError extends Error {
+    constructor(provider: string) {
+        super(`Malformed payload from ${provider}`);
+        this.name = 'InvalidProviderPayloadError';
+    }
+}
+
 const createCanceledError = () => {
     const error = new Error('canceled');
     error.name = 'CanceledError';
@@ -103,6 +111,7 @@ export class MusicApiService {
         retries: 0,
         providerFallbacks: 0,
         providerFailures: 0,
+        invalidProviderResponses: 0,
         staleFallbacks: 0,
         cancellations: 0,
     };
@@ -426,13 +435,22 @@ export class MusicApiService {
                             signal: controller.signal,
                         });
                         const normalized = this.normalizeResponse(response.data);
-                        if (!normalized) throw new Error(`Malformed payload from ${provider.name}`);
+                        if (!normalized) throw new InvalidProviderPayloadError(provider.name);
                         this.recordProviderSuccess(provider.name);
                         await this.persistEntry(key, normalized);
                         return { data: normalized as T, isCached: false, provider: provider.name };
                     } catch (error: any) {
                         if (isCanceled(error) || controller.signal.aborted) throw createCanceledError();
                         lastError = error;
+                        // HTTP 2xx with an unsupported body is a provider contract/schema
+                        // failure, not a transient network failure. Do not retry the same
+                        // provider or count it against the network circuit breaker; move
+                        // straight to the alternate provider.
+                        if (error instanceof InvalidProviderPayloadError) {
+                            this.metrics.invalidProviderResponses += 1;
+                            console.warn(`[MusicApiService] ${provider.name} returned an unsupported response shape; trying the alternate provider.`);
+                            break;
+                        }
                         const status = error?.response?.status;
                         const retryAfterMs = status === 429 ? this.getRetryAfterMs(error) : null;
                         const retryable = !status || status === 429 || status >= 500 || error?.code === 'ECONNABORTED';
