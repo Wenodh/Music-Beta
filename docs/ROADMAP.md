@@ -240,4 +240,7 @@ sequenceDiagram
 - [x] Route current-track downloads through the shared download manager and IndexedDB offline storage rather than a temporary browser download.
 - [ ] Validate artist sorting with incomplete offline metadata on Android.
 - [ ] Validate current-track download from the expanded mobile player, then confirm it appears in Library → Offline and plays in airplane mode.
-- [x] Align app version to `1.0.9` / Android `versionCode 13`.
+- [x] Align app version to `1.0.10` / Android `versionCode 14`.
+- [x] Add context-based Explorer queues: intentional selection replaces the old queue, starts the selected track first and preserves the following collection order.
+- [x] Prevent collection-page navigation from overwriting the active playback queue.
+- [ ] Validate automatic next-track playback from Search, Explore, Artist, Album and Playlist on Android and web.

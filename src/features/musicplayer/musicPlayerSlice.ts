@@ -80,6 +80,23 @@ const musicPlayerSlice = createSlice({
         setSearchQueryState: (state, action: PayloadAction<string>) => {
             state.searchQuery = action.payload;
         },
+        playFromContext: (state, action: PayloadAction<{ tracks: Song[]; selectedTrackId: string; selectedSong?: Song }>) => {
+            const { tracks, selectedTrackId, selectedSong } = action.payload;
+            const uniqueTracks = tracks.filter((track, index, all) => Boolean(track?.id) && all.findIndex(candidate => candidate?.id === track.id) === index);
+            const selectedIndex = uniqueTracks.findIndex(track => track.id === selectedTrackId);
+            const selectedTrack = selectedSong || uniqueTracks[selectedIndex];
+            if (!selectedTrack) return;
+            const queue = [selectedTrack, ...(selectedIndex >= 0 ? uniqueTracks.slice(selectedIndex + 1).filter(track => track.id !== selectedTrack.id) : [])];
+            if (state.currentSong?.id === selectedTrack.id && !selectedSong) {
+                state.isPlaying = !state.isPlaying;
+                return;
+            }
+            state.songs = queue;
+            state.currentSong = formatSong(selectedTrack, state.preferredQuality);
+            state.isPlaying = true;
+            state.currentTime = 0;
+            state.recentlyPlayed = [state.currentSong, ...state.recentlyPlayed.filter(track => track.id !== selectedTrack.id)].slice(0, 20);
+        },
         playMusic: (state, action: PayloadAction<Song & { forcePlay?: boolean } | any>) => {
             const { forcePlay, ...songData } = action.payload;
             const id = songData.id;
@@ -376,6 +393,7 @@ export const {
     setSearchError,
     setSearchQueryState,
     playMusic,
+    playFromContext,
     pauseMusic,
     setCurrentSong,
     setSleepTimer,

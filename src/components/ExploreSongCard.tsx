@@ -2,13 +2,14 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { IoPlay, IoPause } from 'react-icons/io5';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
-import { playMusic, pauseMusic } from '../features/musicplayer/musicPlayerSlice';
+import { playMusic, playFromContext, pauseMusic } from '../features/musicplayer/musicPlayerSlice';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
 import { Song } from '../types/music';
 
 interface ExploreSongCardProps {
     song: Song;
     index: number;
+    queueTracks: Song[];
 }
 
 // Randomize height for masonry effect (premium look)
@@ -22,7 +23,7 @@ const aspectRatios = [
     'aspect-[9/16]'
 ];
 
-const ExploreSongCard: React.FC<ExploreSongCardProps> = ({ song, index }) => {
+const ExploreSongCard: React.FC<ExploreSongCardProps> = ({ song, index, queueTracks }) => {
     const dispatch = useAppDispatch();
     const currentSongId = useAppSelector((state) => state.musicPlayer.currentSong?.id);
     const isPlaying = useAppSelector((state) => state.musicPlayer.isPlaying);
@@ -40,7 +41,7 @@ const ExploreSongCard: React.FC<ExploreSongCardProps> = ({ song, index }) => {
                 dispatch(playMusic({ ...song, forcePlay: true }));
             }
         } else {
-            dispatch(playMusic({ ...song, forcePlay: true }));
+            dispatch(playFromContext({ tracks: queueTracks, selectedTrackId: song.id, selectedSong: song }));
         }
     };
 

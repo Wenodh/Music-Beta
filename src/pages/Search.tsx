@@ -263,7 +263,7 @@ const SearchPage: React.FC = () => {
                                 return (
                                     <div
                                         key={song.id}
-                                        onClick={() => playSearchSong(song)}
+                                        onClick={() => playSearchSong(song, songs)}
                                         className={`cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all relative ${
                                             isLoadingThisSong ? 'ring-2 ring-primary/80 opacity-90' : ''
                                         }`}
