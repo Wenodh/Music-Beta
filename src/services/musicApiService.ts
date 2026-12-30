@@ -426,7 +426,7 @@ export class MusicApiService {
                     if (controller.signal.aborted) throw createCanceledError();
                     try {
                         this.metrics.httpAttempts += 1;
-                        if (providerIndex > 0 && attempt === 0) this.metrics.providerFallbacks += 1;
+                        if (provider.name !== 'primary' && attempt === 0) this.metrics.providerFallbacks += 1;
                         const response = await axios.get(`${provider.base}${cleanPath}`, {
                             timeout: config.timeout || 7000,
                             headers: config.headers,
