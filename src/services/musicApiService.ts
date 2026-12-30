@@ -4,6 +4,8 @@ import { getConfiguredCacheTtl } from '../features/home/homePreferences';
 
 export const PRIMARY_API_BASE = 'https://jiosaavn-api-cyan-theta.vercel.app';
 export const SECONDARY_API_BASE = 'https://elitejiosaavn-api.vercel.app';
+// Independent JioSaavn API implementation used only after both configured hosts fail.
+export const TERTIARY_API_BASE = 'https://saavn.sumit.co';
 
 interface CacheEntry<T> {
     key: string;
@@ -98,8 +100,8 @@ export class MusicApiService {
     private inFlightRequests = new Map<string, InFlightEntry>();
     private lastAccessWriteAt = new Map<string, number>();
     private snapshotWriteTimer: ReturnType<typeof setTimeout> | null = null;
-    private providerFailureCount: Record<string, number> = { primary: 0, secondary: 0 };
-    private providerCooldownUntil: Record<string, number> = { primary: 0, secondary: 0 };
+    private providerFailureCount: Record<string, number> = { primary: 0, secondary: 0, tertiary: 0 };
+    private providerCooldownUntil: Record<string, number> = { primary: 0, secondary: 0, tertiary: 0 };
     private storageReady: Promise<void>;
     private metrics = {
         logicalRequests: 0,
@@ -401,33 +403,30 @@ export class MusicApiService {
 
         const controller = new AbortController();
         const requestPromise = (async (): Promise<ApiResponse<T>> => {
-            const primaryCooling = this.isProviderCoolingDown('primary');
-            const secondaryCooling = this.isProviderCoolingDown('secondary');
-            if (primaryCooling && secondaryCooling) {
-                if (cached?.data) {
-                    return { data: cached.data as T, isCached: true, isStale: true, provider: 'cache' };
-                }
-                const retryAt = Math.max(this.providerCooldownUntil.primary, this.providerCooldownUntil.secondary);
-                throw new Error(`All music providers are temporarily unavailable. Retry after ${new Date(retryAt).toISOString()}.`);
-            }
-
             const providers = [
                 { name: 'primary', base: PRIMARY_API_BASE },
                 { name: 'secondary', base: SECONDARY_API_BASE },
+                { name: 'tertiary', base: TERTIARY_API_BASE },
             ];
-            if (primaryCooling && !secondaryCooling) providers.reverse();
+            const availableProviders = providers.filter((provider) => !this.isProviderCoolingDown(provider.name));
+            if (availableProviders.length === 0) {
+                if (cached?.data) {
+                    return { data: cached.data as T, isCached: true, isStale: true, provider: 'cache' };
+                }
+                const retryAt = Math.max(...providers.map((provider) => this.providerCooldownUntil[provider.name] || 0));
+                throw new Error(`All music providers are temporarily unavailable. Retry after ${new Date(retryAt).toISOString()}.`);
+            }
 
             let lastError: any = null;
             const cleanPath = pathAndQuery.startsWith('/') ? pathAndQuery : `/${pathAndQuery}`;
 
-            for (const provider of providers) {
-                if (this.isProviderCoolingDown(provider.name)) continue;
+            for (const [providerIndex, provider] of availableProviders.entries()) {
 
                 for (let attempt = 0; attempt < 2; attempt++) {
                     if (controller.signal.aborted) throw createCanceledError();
                     try {
                         this.metrics.httpAttempts += 1;
-                        if (provider.name === 'secondary' && attempt === 0) this.metrics.providerFallbacks += 1;
+                        if (providerIndex > 0 && attempt === 0) this.metrics.providerFallbacks += 1;
                         const response = await axios.get(`${provider.base}${cleanPath}`, {
                             timeout: config.timeout || 7000,
                             headers: config.headers,
@@ -444,11 +443,14 @@ export class MusicApiService {
                         lastError = error;
                         // HTTP 2xx with an unsupported body is a provider contract/schema
                         // failure, not a transient network failure. Do not retry the same
-                        // provider or count it against the network circuit breaker; move
-                        // straight to the alternate provider.
+                        // provider or count it against the network circuit breaker.
                         if (error instanceof InvalidProviderPayloadError) {
                             this.metrics.invalidProviderResponses += 1;
-                            console.warn(`[MusicApiService] ${provider.name} returned an unsupported response shape; trying the alternate provider.`);
+                            const nextProvider = availableProviders[providerIndex + 1];
+                            const action = nextProvider
+                                ? `trying ${nextProvider.name}`
+                                : 'no providers remain';
+                            console.warn(`[MusicApiService] ${provider.name} returned an unsupported response shape; ${action}.`);
                             break;
                         }
                         const status = error?.response?.status;
