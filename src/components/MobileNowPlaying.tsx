@@ -7,7 +7,7 @@ import { FaPlay, FaPause } from 'react-icons/fa';
 import { IoMdSkipBackward, IoMdSkipForward } from 'react-icons/io';
 import { BiRepeat } from 'react-icons/bi';
 import { PiShuffleBold, PiRepeatOnceBold } from 'react-icons/pi';
-import { MdOutlineLyrics, MdOutlineGraphicEq, MdBarChart, MdShowChart, MdBubbleChart, MdDonutLarge, MdApps } from 'react-icons/md';
+import { MdOutlineLyrics, MdOutlineGraphicEq, MdBarChart, MdShowChart, MdBubbleChart, MdDonutLarge, MdApps, MdOutlineCloseFullscreen } from 'react-icons/md';
 import { HiQueueList, HiSpeakerWave, HiSpeakerXMark } from 'react-icons/hi2';
 import { IoPeopleOutline } from 'react-icons/io5';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
@@ -430,6 +430,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
 
                                     <div className="grid grid-cols-2 gap-4 mb-8">
                                         {[
+                                            { id: 'none', label: 'None', icon: <MdOutlineCloseFullscreen size={24} /> },
                                             { id: 'bars', label: 'Bars', icon: <MdBarChart size={24} /> },
                                             { id: 'waveform', label: 'Wave', icon: <MdShowChart size={24} /> },
                                             { id: 'particles', label: 'Bubbles', icon: <MdBubbleChart size={24} /> },
