@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MusicApiService, TERTIARY_API_BASE } from './musicApiService';
+import { MusicApiService } from './musicApiService';
 import axios from 'axios';
 
 vi.mock('axios');
@@ -40,24 +40,18 @@ describe('MusicApiService Fallback & Caching', () => {
         expect(result.data.data[0].title).toBe('Fallback Song');
     });
 
-    it('should fall back to the tertiary provider when primary and secondary return malformed payloads', async () => {
+    it('should reject after both configured providers return malformed payloads', async () => {
         (axios.get as any)
             .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } })
-            .mockResolvedValueOnce({ data: { success: true, data: { unexpected: true } } })
-            .mockResolvedValueOnce({
-                data: { success: true, data: { results: [{ id: 'tertiary-1', name: 'Tertiary Song' }] } },
-            });
+            .mockResolvedValueOnce({ data: { success: true, data: { unexpected: true } } });
 
-        const result = await service.fetchWithFallback('/api/search/songs?query=tertiary');
+        await expect(service.fetchWithFallback('/api/search/songs?query=invalid'))
+            .rejects.toThrow('Malformed payload from secondary');
 
-        expect(axios.get).toHaveBeenCalledTimes(3);
+        expect(axios.get).toHaveBeenCalledTimes(2);
         expect(String((axios.get as any).mock.calls[0][0])).toContain('jiosaavn-api-cyan-theta');
         expect(String((axios.get as any).mock.calls[1][0])).toContain('elitejiosaavn-api');
-        expect(String((axios.get as any).mock.calls[2][0])).toBe(`${TERTIARY_API_BASE}/api/search/songs?query=tertiary`);
-        expect(result.provider).toBe('tertiary');
-        expect(result.data.data.results[0].name).toBe('Tertiary Song');
     });
-
     it('should log safe structural diagnostics for malformed provider payloads without logging search terms', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         try {
@@ -78,7 +72,7 @@ describe('MusicApiService Fallback & Caching', () => {
 
             const result = await service.fetchWithFallback('/api/search/songs?query=private-search-term');
 
-            expect(result.provider).toBe('tertiary');
+            expect(result.provider).toBe('secondary');
             const diagnostic = warn.mock.calls[0][1] as Record<string, unknown>;
             expect(diagnostic).toMatchObject({
                 provider: 'primary',
@@ -124,16 +118,16 @@ describe('MusicApiService Fallback & Caching', () => {
                 (axios.get as any)
                     .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } })
                     .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } })
-                    .mockResolvedValueOnce({ data: { success: true, data: { unexpected: true } } });
+                    ;
 
                 await expect(service.fetchWithFallback(`/api/search/songs?query=invalid-${index}`))
-                    .rejects.toThrow('Malformed payload from tertiary');
+                    .rejects.toThrow('Malformed payload from secondary');
             }
 
-            expect(axios.get).toHaveBeenCalledTimes(9);
-            expect(warn).toHaveBeenCalledTimes(9);
+            expect(axios.get).toHaveBeenCalledTimes(6);
+            expect(warn).toHaveBeenCalledTimes(6);
             expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('Circuit breaker tripped'));
-            expect(service.getCacheStats().metrics.invalidProviderResponses).toBe(9);
+            expect(service.getCacheStats().metrics.invalidProviderResponses).toBe(6);
             expect(service.getCacheStats().metrics.providerFailures).toBe(0);
         } finally {
             warn.mockRestore();
