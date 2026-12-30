@@ -63,11 +63,66 @@ export interface FetchOptions {
     forceRefresh?: boolean;
 }
 
+interface ProviderPayloadDiagnostics {
+    provider: string;
+    endpoint: string;
+    httpStatus?: number;
+    contentType?: string;
+    bodyType: string;
+    topLevelKeys: string[];
+    dataType?: string;
+    dataKeys?: string[];
+    collectionLengths?: Record<string, number>;
+    approximateBytes?: number;
+}
+
+/** Return structural metadata only; never include payload values or search terms in diagnostics. */
+const describeProviderPayload = (payload: any, response: any, provider: string, endpoint: string): ProviderPayloadDiagnostics => {
+    const isObject = payload !== null && typeof payload === 'object' && !Array.isArray(payload);
+    const nested = isObject && payload.data && typeof payload.data === 'object' ? payload.data : undefined;
+    const collections: Record<string, number> = {};
+    const inspectCollections = (value: any) => {
+        if (!value || typeof value !== 'object') return;
+        for (const key of ['results', 'songs', 'albums', 'playlists', 'artists', 'items', 'list']) {
+            if (Array.isArray(value[key])) collections[key] = value[key].length;
+        }
+    };
+    inspectCollections(payload);
+    inspectCollections(nested);
+    let approximateBytes: number | undefined;
+    try { approximateBytes = JSON.stringify(payload)?.length; } catch { /* Ignore non-serializable payloads. */ }
+    const contentType = response?.headers?.['content-type'] ?? response?.headers?.get?.('content-type');
+    return {
+        provider,
+        endpoint: endpoint.split('?')[0],
+        httpStatus: typeof response?.status === 'number' ? response.status : undefined,
+        contentType: typeof contentType === 'string' ? contentType.slice(0, 100) : undefined,
+        bodyType: Array.isArray(payload) ? 'array' : payload === null ? 'null' : typeof payload,
+        topLevelKeys: isObject ? Object.keys(payload).slice(0, 20) : [],
+        dataType: payload?.data === null ? 'null' : Array.isArray(payload?.data) ? 'array' : typeof payload?.data,
+        dataKeys: nested && !Array.isArray(nested) ? Object.keys(nested).slice(0, 20) : undefined,
+        collectionLengths: Object.keys(collections).length ? collections : undefined,
+        approximateBytes,
+    };
+};
+
 /** A provider returned HTTP success but its body did not match a supported music API shape. */
 class InvalidProviderPayloadError extends Error {
-    constructor(provider: string) {
-        super(`Malformed payload from ${provider}`);
+    public readonly diagnostics: ProviderPayloadDiagnostics;
+    constructor(diagnostics: ProviderPayloadDiagnostics) {
+        const summary = [
+            `provider=${diagnostics.provider}`,
+            `status=${diagnostics.httpStatus ?? 'unknown'}`,
+            `bodyType=${diagnostics.bodyType}`,
+            `topKeys=${diagnostics.topLevelKeys.join(',') || 'none'}`,
+            `dataType=${diagnostics.dataType ?? 'none'}`,
+            `dataKeys=${diagnostics.dataKeys?.join(',') || 'none'}`,
+            `collections=${JSON.stringify(diagnostics.collectionLengths ?? {})}`,
+            `bytes~=${diagnostics.approximateBytes ?? 'unknown'}`,
+        ].join('; ');
+        super(`Malformed payload from ${diagnostics.provider} (${summary})`);
         this.name = 'InvalidProviderPayloadError';
+        this.diagnostics = diagnostics;
     }
 }
 
@@ -272,8 +327,13 @@ export class MusicApiService {
         for (let depth = 0; depth < 3; depth += 1) {
             if (Array.isArray(target)) return true;
             if (!target || typeof target !== 'object') return false;
-            const hasKnownCollection = ['results', 'songs', 'albums', 'playlists', 'artists', 'items', 'list']
-                .some((key) => Array.isArray(target[key]));
+            const hasKnownCollection = ['results', 'songs', 'albums', 'playlists', 'artists', 'items', 'list', 'topQuery']
+                .some((key) => {
+                    const collection = target[key];
+                    // Global search groups each category under { results: [...] }.
+                    return Array.isArray(collection)
+                        || (!!collection && typeof collection === 'object' && Array.isArray(collection.results));
+                });
             if (hasKnownCollection) return true;
             const hasKnownEntity = ['id', 'name', 'title', 'url', 'image', 'downloadUrl', 'song', 'album', 'playlist', 'artist']
                 .some((key) => target[key] !== undefined && target[key] !== null);
@@ -401,33 +461,29 @@ export class MusicApiService {
 
         const controller = new AbortController();
         const requestPromise = (async (): Promise<ApiResponse<T>> => {
-            const primaryCooling = this.isProviderCoolingDown('primary');
-            const secondaryCooling = this.isProviderCoolingDown('secondary');
-            if (primaryCooling && secondaryCooling) {
-                if (cached?.data) {
-                    return { data: cached.data as T, isCached: true, isStale: true, provider: 'cache' };
-                }
-                const retryAt = Math.max(this.providerCooldownUntil.primary, this.providerCooldownUntil.secondary);
-                throw new Error(`All music providers are temporarily unavailable. Retry after ${new Date(retryAt).toISOString()}.`);
-            }
-
             const providers = [
                 { name: 'primary', base: PRIMARY_API_BASE },
                 { name: 'secondary', base: SECONDARY_API_BASE },
             ];
-            if (primaryCooling && !secondaryCooling) providers.reverse();
+            const availableProviders = providers.filter((provider) => !this.isProviderCoolingDown(provider.name));
+            if (availableProviders.length === 0) {
+                if (cached?.data) {
+                    return { data: cached.data as T, isCached: true, isStale: true, provider: 'cache' };
+                }
+                const retryAt = Math.max(...providers.map((provider) => this.providerCooldownUntil[provider.name] || 0));
+                throw new Error(`All music providers are temporarily unavailable. Retry after ${new Date(retryAt).toISOString()}.`);
+            }
 
             let lastError: any = null;
             const cleanPath = pathAndQuery.startsWith('/') ? pathAndQuery : `/${pathAndQuery}`;
 
-            for (const provider of providers) {
-                if (this.isProviderCoolingDown(provider.name)) continue;
+            for (const [providerIndex, provider] of availableProviders.entries()) {
 
                 for (let attempt = 0; attempt < 2; attempt++) {
                     if (controller.signal.aborted) throw createCanceledError();
                     try {
                         this.metrics.httpAttempts += 1;
-                        if (provider.name === 'secondary' && attempt === 0) this.metrics.providerFallbacks += 1;
+                        if (provider.name !== 'primary' && attempt === 0) this.metrics.providerFallbacks += 1;
                         const response = await axios.get(`${provider.base}${cleanPath}`, {
                             timeout: config.timeout || 7000,
                             headers: config.headers,
@@ -435,7 +491,11 @@ export class MusicApiService {
                             signal: controller.signal,
                         });
                         const normalized = this.normalizeResponse(response.data);
-                        if (!normalized) throw new InvalidProviderPayloadError(provider.name);
+                        if (!normalized) {
+                            throw new InvalidProviderPayloadError(
+                                describeProviderPayload(response.data, response, provider.name, cleanPath)
+                            );
+                        }
                         this.recordProviderSuccess(provider.name);
                         await this.persistEntry(key, normalized);
                         return { data: normalized as T, isCached: false, provider: provider.name };
@@ -444,11 +504,19 @@ export class MusicApiService {
                         lastError = error;
                         // HTTP 2xx with an unsupported body is a provider contract/schema
                         // failure, not a transient network failure. Do not retry the same
-                        // provider or count it against the network circuit breaker; move
-                        // straight to the alternate provider.
+                        // provider or count it against the network circuit breaker.
                         if (error instanceof InvalidProviderPayloadError) {
                             this.metrics.invalidProviderResponses += 1;
-                            console.warn(`[MusicApiService] ${provider.name} returned an unsupported response shape; trying the alternate provider.`);
+                            const nextProvider = availableProviders[providerIndex + 1];
+                            const action = nextProvider
+                                ? `trying ${nextProvider.name}`
+                                : 'no providers remain';
+                            console.warn('[MusicApiService] Provider payload rejected', {
+                                ...error.diagnostics,
+                                nextProvider: nextProvider?.name ?? null,
+                                action,
+                                attempt: attempt + 1,
+                            });
                             break;
                         }
                         const status = error?.response?.status;

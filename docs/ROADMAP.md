@@ -293,3 +293,21 @@ sequenceDiagram
 - [x] Show a clear empty state for a selected category with no matches.
 - [x] Continue resetting pagination and aborting stale load-more requests on each new query.
 - [ ] Validate changing queries while each category filter is selected on web and Android.
+
+
+## 🔎 Two-provider search resilience — 30 Dec 2026
+
+<kbd>Implementation: committed to follow-up PR stacked on #148</kbd> <kbd>Automated validation: pending</kbd>
+
+- [x] Keep the configured primary and secondary JioSaavn API hosts in deterministic priority order.
+- [x] Skip providers whose circuit breakers are cooling down.
+- [x] Count fallback attempts consistently for the secondary provider.
+- [x] Add structured, privacy-safe diagnostics (HTTP status, content type, body type, schema keys, collection counts, approximate size, endpoint path and attempt) without logging response values or search terms.
+- [x] Add regression coverage proving malformed-payload diagnostics contain useful shape metadata but no user query or response values.
+- [x] Preserve stale-cache fallback when both configured providers fail.
+- [x] Remove the experimental third-party `saavn.sumit.co` provider and its fallback/test references.
+- [x] Recognize the primary global-search response's nested `data.<category>.results[]` collections without weakening validation for arbitrary objects.
+- [x] Preserve the original grouped response envelope for the Search UI.
+- [ ] Run focused Vitest, lint, typecheck and production build on the PR head.
+
+**Operational boundary:** Vibe On uses only the primary and secondary public JioSaavn API hosts. Both are unofficial external dependencies and have no availability SLA. Do not silently add another provider; evaluate a Vibe On-controlled proxy if reliability remains insufficient.
