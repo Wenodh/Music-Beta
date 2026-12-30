@@ -260,7 +260,8 @@ html:not(.dark) .home-content .home-arcade-card .text-gray-300 {
 
 .expanded-player-light [class~="bg-white/5"],
 .expanded-player-light [class~="bg-white/10"],
-.expanded-player-light [class~="bg-white/15"] {
+.expanded-player-light [class~="bg-white/15"],
+.expanded-player-light [class~="bg-white/20"] {
   background-color: rgba(15,23,42,0.045) !important;
 }
 
