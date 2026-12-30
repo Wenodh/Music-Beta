@@ -80,6 +80,12 @@ const musicPlayerSlice = createSlice({
         setSearchQueryState: (state, action: PayloadAction<string>) => {
             state.searchQuery = action.payload;
         },
+        clearSearchState: (state) => {
+            state.searchedSongs = [];
+            state.searchQuery = '';
+            state.searchError = null;
+            state.isSearching = false;
+        },
         playFromContext: (state, action: PayloadAction<{ tracks: Song[]; selectedTrackId: string; selectedSong?: Song }>) => {
             const { tracks, selectedTrackId, selectedSong } = action.payload;
             const uniqueTracks = tracks.filter((track, index, all) => Boolean(track?.id) && all.findIndex(candidate => candidate?.id === track.id) === index);
@@ -392,6 +398,7 @@ export const {
     setIsSearching,
     setSearchError,
     setSearchQueryState,
+    clearSearchState,
     playMusic,
     playFromContext,
     pauseMusic,
