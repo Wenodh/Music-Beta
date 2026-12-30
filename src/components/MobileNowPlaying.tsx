@@ -279,7 +279,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                     type="button"
                                     onClick={() => dispatch(toggleMute())}
                                     title={isMuted ? "Unmute" : "Mute"}
-                                    className="p-1 xs:p-1.5 rounded-full hover:bg-white/10 active:scale-90 transition-transform text-gray-300 hover:text-white"
+                                    className={`p-1 xs:p-1.5 rounded-full active:scale-90 transition-transform text-gray-300 ${isLightTheme ? "hover:bg-slate-900/5 hover:text-slate-900" : "hover:bg-white/10 hover:text-white"}`}
                                 >
                                     {isMuted || effectiveVolume === 0 ? <HiSpeakerXMark size={18} className="text-red-400 sm:w-5 sm:h-5" /> : <HiSpeakerWave size={18} className="sm:w-5 sm:h-5" />}
                                 </button>
@@ -325,7 +325,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 <button
                                     data-testid="shuffle-button"
                                     onClick={() => dispatch(toggleShuffle())}
-                                    className={`p-2 transition-all ${shuffle ? 'text-white' : 'text-gray-500'}`}
+                                    className={`p-2 transition-all ${shuffle ? (isLightTheme ? 'text-primary' : 'text-white') : 'text-gray-500'}`}
                                 >
                                     <PiShuffleBold className="w-5 h-5 sm:w-6 sm:h-6" style={shuffle ? { color: theme.accentColor } : {}} />
                                 </button>
@@ -339,7 +339,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 <button
                                     data-testid="repeat-button"
                                     onClick={() => dispatch(toggleRepeatMode())}
-                                    className={`p-2 transition-all ${repeatMode !== 'none' ? 'text-white' : 'text-gray-500'}`}
+                                    className={`p-2 transition-all ${repeatMode !== 'none' ? (isLightTheme ? 'text-primary' : 'text-white') : 'text-gray-500'}`}
                                 >
                                     {repeatMode === 'one' ? (
                                         <PiRepeatOnceBold className="w-5 h-5 sm:w-6 sm:h-6" style={{ color: theme.accentColor }} />
