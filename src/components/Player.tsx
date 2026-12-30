@@ -2139,6 +2139,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
                             {/* Desktop Visualizer Selector */}
                             <div className="hidden xl:flex items-center bg-gray-100 dark:bg-gray-800 rounded-full p-1 gap-1">
+                                <button onClick={(e) => { e.stopPropagation(); dispatch(setVisualizerStyle('none')); }} className={`p-1.5 rounded-full transition-all ${visualizerStyle === 'none' ? 'bg-primary text-white shadow-sm' : 'text-gray-500 hover:text-primary'}`} title="Visualizer Off">
+                                    <MdOutlineCloseFullscreen size={18} />
+                                </button>
                                 <button
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -2294,7 +2297,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
                                             <div className="xl:hidden border-t border-gray-100 dark:border-gray-700 my-1 pt-1">
                                                 <p className="px-4 py-1 text-[10px] font-bold text-gray-400 uppercase">Visualizer Mode</p>
-                                                <div className="flex px-4 py-2 gap-4">
+                                                <div className="grid grid-cols-3 px-4 py-2 gap-2">
+                                                    <button onClick={() => { dispatch(setVisualizerStyle('none')); setIsMoreMenuOpen(false); }} className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-colors ${visualizerStyle === 'none' ? 'bg-primary/10 text-primary' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}`}><MdOutlineCloseFullscreen size={20} /><span className="text-[10px] font-bold uppercase">None</span></button>
                                                     <button
                                                         onClick={() => {
                                                             dispatch(setVisualizerStyle('bars'));
