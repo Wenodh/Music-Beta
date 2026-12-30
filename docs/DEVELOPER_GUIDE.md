@@ -84,7 +84,7 @@ To assist developers, we separate features currently implemented in the codebase
 * **Planned (Future)**: Migration to a standalone `PlaybackManager` singleton orchestrating multiple independent local audio engine abstractions (`NativeAudioEngine`, `HLSAudioEngine`) and remote casting platforms (`RemotePlaybackEngine`).
 
 #### 2. Provider System (Actual: JioSaavn Service Integration)
-* **Implemented (Current)**: Integrates a resilient provider chain: primary `https://jiosaavn-api-cyan-theta.vercel.app`, then secondary `https://elitejiosaavn-api.vercel.app`. `musicApiService.ts` owns retries, circuit breakers, request deduplication, stale-while-revalidate, and bounded IndexedDB caching. The constants URL points to the primary provider; service-backed consumers strip the origin and let the provider chain select the actual host. Lyrics use LRCLIB as an independent source and route their JioSaavn fallback through `musicApiService.fetchWithFallback()`.
+* **Implemented (Current)**: Integrates a resilient provider chain: primary `https://jiosaavn-api-cyan-theta.vercel.app`, secondary `https://elitejiosaavn-api.vercel.app`, then tertiary `https://saavn.sumit.co`. The tertiary host is an independent JioSaavn API implementation and is attempted only when earlier providers are cooling down or fail. `musicApiService.ts` owns per-provider retries/circuit breakers, request deduplication, stale-while-revalidate, and bounded IndexedDB caching. The constants URL points to the primary provider; service-backed consumers strip the origin and let the provider chain select the actual host. Lyrics use LRCLIB as an independent source and route their JioSaavn fallback through `musicApiService.fetchWithFallback()`.
 * **Planned (Future)**: A modular `AudioSDK` exposing unified contracts for plug-and-play providers (e.g. `LibriVoxProvider`, `RadioBrowserProvider`, `PodcastIndexProvider`) orchestrated by a centralized `ProviderRegistry`.
 
 #### 3. Storage & Downloads (Actual: IndexedDB helpers)
@@ -540,7 +540,7 @@ Provider request
   ├─ Non-retryable 4xx → do not retry or count as provider instability
   └─ Cancellation → stop immediately without counting a provider failure
 
-If neither provider supplies a valid response, serve stale cached data when available; otherwise surface the last provider error.
+Try the providers in priority order: primary, secondary, then tertiary. Skip any provider whose circuit breaker is cooling down. If no provider supplies a valid response, serve stale cached data when available; otherwise surface the last provider error. A malformed HTTP-success response is counted in `invalidProviderResponses`, is not retried against the same host, and does not increment the network circuit breaker. The final warning explicitly says when no providers remain.
 ```
 
 Malformed payloads are tracked separately through the `invalidProviderResponses` metric. They are not network failures and must never increment the provider circuit-breaker counter. Keep response validation strict: do not cache or normalize arbitrary non-empty objects as successful music results. Regression coverage lives in `src/services/musicApiService.test.ts`.
