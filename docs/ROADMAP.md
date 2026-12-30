@@ -306,6 +306,8 @@ sequenceDiagram
 - [x] Add regression coverage proving malformed-payload diagnostics contain useful shape metadata but no user query or response values.
 - [x] Preserve stale-cache fallback when both configured providers fail.
 - [x] Remove the experimental third-party `saavn.sumit.co` provider and its fallback/test references.
+- [x] Recognize the primary global-search response's nested `data.<category>.results[]` collections without weakening validation for arbitrary objects.
+- [x] Preserve the original grouped response envelope for the Search UI.
 - [ ] Run focused Vitest, lint, typecheck and production build on the PR head.
 
 **Operational boundary:** Vibe On uses only the primary and secondary public JioSaavn API hosts. Both are unofficial external dependencies and have no availability SLA. Do not silently add another provider; evaluate a Vibe On-controlled proxy if reliability remains insufficient.
