@@ -293,3 +293,20 @@ sequenceDiagram
 - [x] Show a clear empty state for a selected category with no matches.
 - [x] Continue resetting pagination and aborting stale load-more requests on each new query.
 - [ ] Validate changing queries while each category filter is selected on web and Android.
+
+
+## 🔎 Three-provider search resilience — 30 Dec 2026
+
+<kbd>Implementation: committed to follow-up PR stacked on #148</kbd> <kbd>Automated validation: pending</kbd> <kbd>Live provider availability: pending device test</kbd>
+
+- [x] Add a third independent JioSaavn API host (`https://saavn.sumit.co`) after the existing primary and secondary providers.
+- [x] Keep provider priority deterministic and skip providers whose circuit breakers are cooling down.
+- [x] Count fallback attempts consistently for every provider after the primary.
+- [x] Make malformed-payload diagnostics name the next provider, or clearly state when no providers remain.
+- [x] Preserve stale-cache fallback when all three providers fail.
+- [x] Add regression coverage for primary + secondary malformed responses followed by a valid tertiary response.
+- [x] Extend malformed-response breaker coverage to all three providers.
+- [ ] Run focused Vitest, lint, typecheck and production build on the PR head.
+- [ ] Verify the tertiary host responds with the expected search schema from Android and web; it is an unofficial external dependency and has no availability SLA.
+
+**Operational boundary:** the tertiary endpoint is a public unofficial API, not a Vibe On-controlled proxy. No credentials or paid service are introduced. If its availability or CORS policy becomes unreliable, replace it with a Vibe On-controlled proxy rather than adding more public hosts.
