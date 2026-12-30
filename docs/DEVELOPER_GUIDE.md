@@ -8,6 +8,10 @@ Welcome to the **Vibe On** Canonical Developer Guide. This document serves as th
 
 Use [the engineering roadmap](ROADMAP.md) as the source of truth for active work and validation. This guide is the canonical developer reference; historical audit documents are not live status reports.
 
+### Expanded player theming
+
+The full-screen mobile player reads `state.ui.theme` and follows the app's explicit `darkMode` setting. Light mode uses a light gradient surface, dark readable secondary text, translucent light controls and a low-contrast progress/volume track while preserving album artwork and the visualizer. Dark mode retains the immersive dark surface. OLED mode always stays dark. The More, Lyrics, Queue, Volume and Track Info overlays use the same theme contract. Do not infer the player theme from `prefers-color-scheme` or the device setting; the app's Redux theme is authoritative.
+
 ### Runtime boundaries
 
 | Concern | Current behavior | Important limitation |
