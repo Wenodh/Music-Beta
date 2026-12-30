@@ -65,6 +65,7 @@ import { recoverPlaybackAfterLifecycle } from '../services/playbackLifecycle';
 import { showToast } from '../features/ui/uiSlice';
 import { consumeListeningAttribution, endListeningSession, recordFavoriteInteraction, recordListeningPosition, setNextListeningAttribution, startListeningSession } from '../services/listeningEventStore';
 import { getLocalTasteProfile, rankRecommendationCandidates } from '../services/recommendationTasteService';
+import { downloadManager } from '../services/downloadManager';
 
 const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const dispatch = useAppDispatch();
@@ -102,7 +103,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     savedCurrentTimeRef.current = savedCurrentTime;
 
     const { isLyricsOpen, isPlayerExpanded, isSessionModalOpen, theme: uiTheme } = useAppSelector((state) => state.ui);
-    const { favorites } = useAppSelector((state) => state.library);
+    const { favorites, downloadedIds } = useAppSelector((state) => state.library);
     const { isCallActive, incomingCall } = useAppSelector((state) => state.friends);
     const wasPlayingBeforeCallRef = useRef<boolean>(false);
     const wasPlayingBeforeAudioFocusLossRef = useRef<boolean>(false);
@@ -1807,22 +1808,32 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         setTimeout(() => setSeekAnimation(null), 500);
     };
 
-    const handleDownloadSong = async (url: string) => {
-        if (!url) return;
+    const handleDownloadCurrentSong = async () => {
+        if (!currentSong) return;
+
+        if (downloadedIds.includes(currentSong.id)) {
+            dispatch(showToast({ message: `"${currentSong.name}" is already downloaded` }));
+            setIsMoreMenuOpen(false);
+            return;
+        }
+
+        const existingJob = downloadManager.getJob(currentSong.id);
+        if (existingJob && ['waiting', 'downloading', 'paused'].includes(existingJob.status)) {
+            dispatch(showToast({ message: `"${currentSong.name}" is already in the download queue` }));
+            setIsMoreMenuOpen(false);
+            return;
+        }
+
         setIsDownloading(true);
         try {
-            const res = await fetch(url);
-            const blob = await res.blob();
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = `${currentSong?.name}.mp3`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            const added = await downloadManager.enqueueSong(currentSong, preferredQuality);
+            dispatch(showToast({ message: added ? `Added "${currentSong.name}" to offline downloads` : `"${currentSong.name}" is already downloaded or queued` }));
         } catch (error) {
-            console.warn('Error downloading the song', error);
+            console.warn('Unable to queue current song for offline download', error);
+            dispatch(showToast({ message: 'Could not add this song to offline downloads' }));
         } finally {
             setIsDownloading(false);
+            setIsMoreMenuOpen(false);
         }
     };
 
@@ -2379,12 +2390,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                                 </div>
                                             ) : (
                                                 <button
-                                                    onClick={async () => {
-                                                        // For simple browser download, we can use the resolved URL
-                                                        const songUrl = await getSongUrl(currentSong);
-                                                        handleDownloadSong(songUrl || '');
-                                                        setIsMoreMenuOpen(false);
-                                                    }}
+                                                    onClick={handleDownloadCurrentSong}
                                                     className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                                                 >
                                                     <LuHardDriveDownload size={20} /> Download Song
@@ -2461,6 +2467,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             onVolumePreview={handleVolumePreview}
             onVolumeCommit={handleVolumeCommit}
             onOpenSession={() => dispatch(setSessionModalOpen(true))}
+            onDownloadCurrentSong={handleDownloadCurrentSong}
+            isDownloading={isDownloading}
         />
 
         <SessionModal
