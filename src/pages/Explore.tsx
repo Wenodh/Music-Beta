@@ -220,6 +220,7 @@ const Explore: React.FC = () => {
                                             key={`${song.id}-${globalIndex}`}
                                             song={song}
                                             index={globalIndex}
+                                             queueTracks={songs}
                                         />
                                     );
                                 })}

@@ -497,3 +497,25 @@ Automatic GitHub Actions workflows run only as a result of changes merged/pushed
 - Intentional dark promotional surfaces (currently the Arcade gradient) explicitly retain a light foreground.
 - When adding Home copy, prefer paired semantic classes (for example, `text-slate-900 dark:text-slate-100` and `text-slate-600 dark:text-slate-400`). Do not rely on a fixed `text-white` or low-contrast gray utility for ordinary text.
 - The regression test `src/components/homeLightThemeContrast.test.ts` checks the Home theme contract and verifies its light foreground tokens meet WCAG AA contrast against the Home light surface.
+
+### Offline Library sorting and mobile downloads
+
+- Always normalize optional provider metadata before text comparison. Use `compareLibraryText` rather than calling `localeCompare` directly on track names or artist fields.
+- The expanded mobile player's More menu queues the current song with `downloadManager.enqueueSong(currentSong, preferredQuality)`. This persists audio and metadata to IndexedDB and updates the Library download state.
+- Keep duplicate/download-queue feedback visible and do not fall back to an ephemeral anchor download for offline playback.
+
+
+### Context-based Explorer playback queues
+
+- Use the central `playFromContext` reducer when a user intentionally starts a song from Search, Explore, an artist, an album or a playlist.
+- Replace the old queue with the selected song followed by the remaining tracks in the source collection's order. Do not include tracks before the selected item.
+- Do not dispatch `setSongs` merely because a collection page was opened; browsing must not replace the active queue.
+- Keep the selected track's resolved media data while retaining the source collection's following tracks for automatic continuation.
+
+
+### Search filter persistence
+
+- Keep the selected Search category (All, Songs, Albums, Artists or Playlists) when the query changes; typing a new query must not silently switch the user back to All.
+- Reset pagination, exhaustion and in-flight load-more state for each new query, but do not reset the category selection.
+- Keep all category tabs visible, including categories with zero matches, so users can switch filters consistently between searches.
+- Show a category-specific empty state when the selected filter has no matches.

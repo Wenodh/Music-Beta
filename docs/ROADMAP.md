@@ -110,16 +110,16 @@ flowchart TD
 
 **Known boundary:** browser quota estimates are advisory; IndexedDB writes remain authoritative. Push delivery is not implemented and must fail closed.
 
-## 📦 Android release candidate — 1.0.8
+## 📦 Android release candidate — 1.0.9
 
-- [x] Align `package.json` and `package-lock.json` to `1.0.8`.
+- [x] Align `package.json` and `package-lock.json` to `1.0.9`.
 - [x] Make Gradle derive `versionName` from root `package.json`.
-- [x] Increment Android `versionCode` to `12`.
+- [x] Increment Android `versionCode` to `13`.
 - [x] Separate unsigned debug CI builds from signed release builds.
 - [x] Add version-tag (`vX.Y.Z`) validation and signed APK/AAB artifact publishing in GitHub Actions.
 - [x] Document local signing, GitHub Actions signing secrets and manual Play Console upload.
 - [ ] Run the updated Android workflow on the current PR head.
-- [ ] Generate and install the signed 1.0.8 candidate; verify the upload certificate matches Play Console.
+- [ ] Generate and install the signed 1.0.9 candidate; verify the upload certificate matches Play Console.
 - [ ] Upload the AAB to Play Console internal testing and complete release acceptance.
 
 **Release workflow:** Pull requests and feature-branch pushes do not run GitHub Actions. After each change reaches `main`, the version automation increments the patch version and Android `versionCode`; the automatic quality, Android debug and Calling E2E pipelines run against that updated version. Signed APK/AAB artifacts are produced only by an intentional manual Android workflow dispatch with the release option enabled. The workflow does not upload to Play Console automatically.
@@ -209,7 +209,7 @@ sequenceDiagram
 
 - Native Media3 queue now owns background automatic track transitions; the app owner confirmed the lock/minimize auto-next scenario works.
 - Native notification/headset queue navigation and repeat/shuffle are implemented; continue the complete physical-device matrix before broad release.
-- Android candidate baseline was `1.0.8` / `versionCode 12`; subsequent merges to `main` automatically increment both values.
+- Android candidate baseline was `1.0.9` / `versionCode 13`; subsequent merges to `main` automatically increment both values.
 - `versionName` and `versionCode` are read from `package.json` (`version` and `androidVersionCode`); the About screen displays those values. A post-merge automation commit increments the patch version and build code for each change merged to `main`.
 - Automatic pipelines run only after a change reaches `main`; the version-bump commit is the trigger for quality checks, Android debug build and Calling E2E. Signed APK/AAB builds remain manual.
 - Play Console upload remains a deliberate manual approval step; no automatic store publication is configured.
@@ -231,3 +231,25 @@ sequenceDiagram
 - [ ] Add recommendation-quality measurement: recommendation-to-play conversion, early skips, saves, repeat listens and new-artist discovery.
 
 **Deployment boundary:** code can read the cloud table, but cross-device taste history remains inactive until the migration is applied. No guest events are uploaded or retroactively attached to an account.
+
+## 📥 Offline Library and mobile downloads — 30 Dec 2026
+
+- [x] Make Library name/artist sorting safe when offline or provider metadata is missing.
+- [x] Use the same null-safe text comparator in offline, favorites and playlist sorting.
+- [x] Add **Download for offline** to the expanded mobile player's More action sheet.
+- [x] Route current-track downloads through the shared download manager and IndexedDB offline storage rather than a temporary browser download.
+- [ ] Validate artist sorting with incomplete offline metadata on Android.
+- [ ] Validate current-track download from the expanded mobile player, then confirm it appears in Library → Offline and plays in airplane mode.
+- [x] Align app version to `1.0.10` / Android `versionCode 14`.
+- [x] Add context-based Explorer queues: intentional selection replaces the old queue, starts the selected track first and preserves the following collection order.
+- [x] Prevent collection-page navigation from overwriting the active playback queue.
+- [ ] Validate automatic next-track playback from Search, Explore, Artist, Album and Playlist on Android and web.
+
+
+## 🔎 Search filter persistence — 30 Dec 2026
+
+- [x] Preserve the selected category when the search query changes.
+- [x] Keep All, Songs, Albums, Artists and Playlists tabs visible even when a category has zero matches.
+- [x] Show a clear empty state for a selected category with no matches.
+- [x] Continue resetting pagination and aborting stale load-more requests on each new query.
+- [ ] Validate changing queries while each category filter is selected on web and Android.

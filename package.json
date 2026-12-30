@@ -1,8 +1,8 @@
 {
   "name": "vibeon",
   "private": true,
-  "version": "1.0.8",
-  "androidVersionCode": 12,
+  "version": "1.0.10",
+  "androidVersionCode": 14,
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

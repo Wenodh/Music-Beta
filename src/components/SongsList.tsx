@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
-import { playMusic } from '../features/musicplayer/musicPlayerSlice';
+import { playMusic, playFromContext } from '../features/musicplayer/musicPlayerSlice';
 import { addDownloadedId, removeDownloadedId } from '../features/library/librarySlice';
 import { toggleFavoriteCloud } from '../features/library/libraryActions';
 import { openPlaylistModal, showToast } from '../features/ui/uiSlice';
@@ -25,6 +25,7 @@ interface SongsListProps {
     isSelected?: boolean;
     onSelect?: (id: string) => void;
     isSelectionMode?: boolean;
+    queueTracks?: Song[];
 }
 
 const SongsList: React.FC<SongsListProps> = ({
@@ -37,7 +38,8 @@ const SongsList: React.FC<SongsListProps> = ({
     album,
     isSelected,
     onSelect,
-    isSelectionMode
+    isSelectionMode,
+    queueTracks
 }) => {
     const dispatch = useAppDispatch();
     const { currentSong, isPlaying, downloadSettings, preferredQuality } = useAppSelector((state) => state.musicPlayer);
@@ -149,17 +151,9 @@ const SongsList: React.FC<SongsListProps> = ({
             whileHover={{ x: 4 }}
             onClick={() => {
                 setNextListeningAttribution('library', 'intentional');
-                dispatch(
-                    playMusic({
-                        name,
-                        primaryArtists: parsedArtists,
-                        duration,
-                        music: downloadUrl,
-                        image,
-                        id,
-                        album,
-                    })
-                );
+                const selectedSong: Song = { name, primaryArtists: parsedArtists, duration, music: downloadUrl, downloadUrl, image, id, album } as Song;
+                if (queueTracks?.length) dispatch(playFromContext({ tracks: queueTracks, selectedTrackId: id, selectedSong }));
+                else dispatch(playMusic(selectedSong));
             }}
             className={`flex items-center justify-between p-2 sm:p-3 rounded-xl cursor-pointer transition-all border border-transparent hover:bg-primary/5 ${
                 isCurrent

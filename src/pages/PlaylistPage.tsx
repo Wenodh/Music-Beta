@@ -111,6 +111,7 @@ const PlaylistPage: React.FC = () => {
                                 key={song.id}
                                 {...song}
                                 artists={song.primaryArtists || song.artist || ''}
+                                queueTracks={playlist.songs || []}
                             />
                         ))}
                     </div>

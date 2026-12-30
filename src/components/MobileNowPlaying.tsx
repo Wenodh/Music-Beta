@@ -21,6 +21,8 @@ import Lyrics from './Lyrics';
 import { QueueContent } from './QueueContent';
 import { useBackHandler } from '../hooks/useBackHandler';
 import { backNavigationService } from '../services/backNavigationService';
+import { LuHardDriveDownload } from 'react-icons/lu';
+import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 
 interface MobileNowPlayingProps {
     isOpen: boolean;
@@ -34,6 +36,8 @@ interface MobileNowPlayingProps {
     onVolumePreview?: (volume: number) => void;
     onVolumeCommit?: (volume: number) => void;
     onOpenSession?: () => void;
+    onDownloadCurrentSong: () => Promise<void>;
+    isDownloading: boolean;
 }
 
 const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
@@ -47,7 +51,9 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     isBoosterAvailable = true,
     onVolumePreview = () => undefined,
     onVolumeCommit = () => undefined,
-    onOpenSession
+    onOpenSession,
+    onDownloadCurrentSong,
+    isDownloading
 }) => {
     const dispatch = useAppDispatch();
     const { currentSong, isPlaying, currentTime: persistedCurrentTime, recommendations, songs, visualizerStyle, repeatMode, shuffle, playbackSpeed } = useAppSelector(state => state.musicPlayer);
@@ -415,7 +421,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                     animate={{ y: 0 }}
                                     exit={{ y: '100%' }}
                                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                                    className="fixed bottom-0 left-0 right-0 z-[250] bg-gray-900 rounded-t-[32px] p-6 pb-12 border-t border-white/10"
+                                    className="fixed bottom-0 left-0 right-0 z-[250] max-h-[85dvh] overflow-y-auto custom-scrollbar bg-gray-900 rounded-t-[32px] p-6 pb-12 border-t border-white/10"
                                 >
                                     <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-8" />
 
@@ -474,6 +480,18 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                             </span>
                                         </button>
 
+                                        <button
+                                            type="button"
+                                            disabled={isDownloading}
+                                            onClick={() => {
+                                                void onDownloadCurrentSong();
+                                                setIsMoreMenuOpen(false);
+                                            }}
+                                            className="w-full flex items-center gap-4 p-4 bg-white/5 rounded-2xl text-gray-200 active:scale-[0.98] transition-all disabled:opacity-60"
+                                        >
+                                            {isDownloading ? <AiOutlineLoading3Quarters size={24} className="animate-spin text-primary" /> : <LuHardDriveDownload size={24} />}
+                                            <span className="font-bold">{isDownloading ? 'Adding to downloads…' : 'Download for offline'}</span>
+                                        </button>
                                         <button
                                             onClick={() => {
                                                 setIsQueueOverlayOpen(true);

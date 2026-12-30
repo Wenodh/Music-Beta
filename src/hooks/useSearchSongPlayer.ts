@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { useAppDispatch } from '../hooks/redux';
-import { playMusic } from '../features/musicplayer/musicPlayerSlice';
+import { playFromContext } from '../features/musicplayer/musicPlayerSlice';
 import { setNextListeningAttribution } from '../services/listeningEventStore';
 import { showToast } from '../features/ui/uiSlice';
 import { musicApiService } from '../services/musicApiService';
@@ -18,7 +18,7 @@ export const useSearchSongPlayer = () => {
     const activeRequestIdRef = useRef<string | null>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
 
-    const playSearchSong = useCallback(async (song: any) => {
+    const playSearchSong = useCallback(async (song: any, queueTracks: Song[] = [song]) => {
         if (!song || !song.id) return;
 
         // If the song is already loading, prevent rapid duplicate clicks
@@ -37,7 +37,7 @@ export const useSearchSongPlayer = () => {
         if (hasDirectMedia) {
             const normalized = mapApiSongToSong(song, song.id, song);
             setNextListeningAttribution('search', 'intentional');
-            dispatch(playMusic({ ...normalized, forcePlay: true }));
+            dispatch(playFromContext({ tracks: queueTracks.map(track => mapApiSongToSong(track, track.id, track)), selectedTrackId: song.id, selectedSong: normalized }));
             return;
         }
 
@@ -86,7 +86,7 @@ export const useSearchSongPlayer = () => {
             }
 
             setNextListeningAttribution('search', 'intentional');
-            dispatch(playMusic({ ...normalizedSong, forcePlay: true }));
+            dispatch(playFromContext({ tracks: queueTracks.map(track => mapApiSongToSong(track, track.id, track)), selectedTrackId: currentId, selectedSong: normalizedSong }));
         } catch (error: any) {
             if (error?.name === 'CanceledError' || controller.signal.aborted) {
                 return;

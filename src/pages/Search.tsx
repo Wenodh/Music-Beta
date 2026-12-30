@@ -32,7 +32,6 @@ const SearchPage: React.FC = () => {
 
     useEffect(() => {
         searchQueryRef.current = searchQuery;
-        setActiveTab('all');
         setNextPages({ songs: 1, albums: 1, artists: 1, playlists: 1 });
         setExhausted({ songs: false, albums: false, artists: false, playlists: false });
         setLoadMoreError(null);
@@ -162,7 +161,7 @@ const SearchPage: React.FC = () => {
         { id: 'albums', label: 'Albums', count: albums.length },
         { id: 'artists', label: 'Artists', count: artists.length },
         { id: 'playlists', label: 'Playlists', count: playlists.length },
-    ].filter(t => t.count > 0);
+    ];
 
     return (
         <div className="pb-32 pt-4 px-2 sm:px-4">
@@ -263,7 +262,7 @@ const SearchPage: React.FC = () => {
                                 return (
                                     <div
                                         key={song.id}
-                                        onClick={() => playSearchSong(song)}
+                                        onClick={() => playSearchSong(song, songs)}
                                         className={`cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all relative ${
                                             isLoadingThisSong ? 'ring-2 ring-primary/80 opacity-90' : ''
                                         }`}
@@ -348,6 +347,13 @@ const SearchPage: React.FC = () => {
                                     <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-0.5">Playlist</p>
                                 </div>
                             ))}
+                            {activeTab !== 'all' && (activeTab === 'songs' ? songs : activeTab === 'albums' ? albums : activeTab === 'artists' ? artists : playlists).length === 0 && (
+                                <div className="col-span-full flex flex-col items-center justify-center py-12 px-4 text-center">
+                                    <IoSearchOutline size={28} className="text-gray-400 mb-3" />
+                                    <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-200">No {activeTab} found</h3>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Try another search while keeping the {activeTab} filter, or choose All to see every category.</p>
+                                </div>
+                            )}
                         </motion.div>
                     </AnimatePresence>
                     {searchQuery && loadMoreCategories.length > 0 && (
