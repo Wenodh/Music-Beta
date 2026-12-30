@@ -327,8 +327,13 @@ export class MusicApiService {
         for (let depth = 0; depth < 3; depth += 1) {
             if (Array.isArray(target)) return true;
             if (!target || typeof target !== 'object') return false;
-            const hasKnownCollection = ['results', 'songs', 'albums', 'playlists', 'artists', 'items', 'list']
-                .some((key) => Array.isArray(target[key]));
+            const hasKnownCollection = ['results', 'songs', 'albums', 'playlists', 'artists', 'items', 'list', 'topQuery']
+                .some((key) => {
+                    const collection = target[key];
+                    // Global search groups each category under { results: [...] }.
+                    return Array.isArray(collection)
+                        || (!!collection && typeof collection === 'object' && Array.isArray(collection.results));
+                });
             if (hasKnownCollection) return true;
             const hasKnownEntity = ['id', 'name', 'title', 'url', 'image', 'downloadUrl', 'song', 'album', 'playlist', 'artist']
                 .some((key) => target[key] !== undefined && target[key] !== null);
