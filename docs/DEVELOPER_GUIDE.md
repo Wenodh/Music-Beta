@@ -497,3 +497,9 @@ Automatic GitHub Actions workflows run only as a result of changes merged/pushed
 - Intentional dark promotional surfaces (currently the Arcade gradient) explicitly retain a light foreground.
 - When adding Home copy, prefer paired semantic classes (for example, `text-slate-900 dark:text-slate-100` and `text-slate-600 dark:text-slate-400`). Do not rely on a fixed `text-white` or low-contrast gray utility for ordinary text.
 - The regression test `src/components/homeLightThemeContrast.test.ts` checks the Home theme contract and verifies its light foreground tokens meet WCAG AA contrast against the Home light surface.
+
+### Offline Library sorting and mobile downloads
+
+- Always normalize optional provider metadata before text comparison. Use `compareLibraryText` rather than calling `localeCompare` directly on track names or artist fields.
+- The expanded mobile player's More menu queues the current song with `downloadManager.enqueueSong(currentSong, preferredQuality)`. This persists audio and metadata to IndexedDB and updates the Library download state.
+- Keep duplicate/download-queue feedback visible and do not fall back to an ephemeral anchor download for offline playback.
