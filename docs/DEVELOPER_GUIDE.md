@@ -544,3 +544,12 @@ Try the configured providers in priority order: primary, then secondary. Skip an
 ```
 
 Malformed payloads are tracked separately through the `invalidProviderResponses` metric. Each rejected response emits a structured, value-free diagnostic containing provider, endpoint path (query values removed), HTTP status, content type, body type, top-level/nested keys, known collection lengths, approximate payload size, next provider, and attempt number. The thrown `InvalidProviderPayloadError` message also carries a compact structural summary so the search UI's existing error logger can retain useful context. Never log raw provider bodies, song titles, search terms, tokens, or arbitrary field values. These diagnostics are intended to distinguish HTML/proxy pages, changed envelopes, empty collections and unexpected schema changes without exposing user searches. They are not network failures and must never increment the provider circuit-breaker counter. Keep response validation strict: do not cache or normalize arbitrary non-empty objects as successful music results. The primary global-search endpoint uses a supported grouped schema: `data.topQuery.results`, `data.songs.results`, `data.albums.results`, `data.artists.results` and `data.playlists.results`. Validate these nested category result arrays explicitly and preserve the original response envelope for the search UI. Regression coverage lives in `src/services/musicApiService.test.ts`.
+
+
+## Visualizer performance and compatibility
+
+- New player state defaults to `visualizerStyle: 'none'`; an existing persisted visualizer choice is preserved by Redux Persist.
+- `None` does not mount an analyser/render loop or initialize Web Audio solely for visualization. If the equalizer is enabled, Web Audio may still initialize because the equalizer requires it.
+- The existing Bars style is the lightweight option and is throttled to approximately 15 rendered updates per second. Other visual styles are opt-in and target approximately 30 rendered updates per second.
+- Visualizer drawing pauses while the document is backgrounded and resumes when it becomes visible. Playback is not paused or modified by visualizer lifecycle changes.
+- Native Android Media3 playback does not currently expose its audio session to this Web Audio canvas visualizer. Native Android Visualizer API integration and device-specific performance adaptation remain separate follow-up work; do not describe the current change as native visualizer support.
