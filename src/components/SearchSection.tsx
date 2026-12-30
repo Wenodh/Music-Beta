@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
-import { setSearchedSongs } from '../features/musicplayer/musicPlayerSlice';
+import { clearSearchState } from '../features/musicplayer/musicPlayerSlice';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { decodeHtmlEntities } from '../utils/decodeHtml';
@@ -16,7 +16,7 @@ const SearchSection: React.FC = () => {
 
     // Close search on navigation
     useEffect(() => {
-        dispatch(setSearchedSongs([]));
+        dispatch(clearSearchState());
         cancelLoading();
     }, [location.pathname, dispatch, cancelLoading]);
 
@@ -71,7 +71,7 @@ const SearchSection: React.FC = () => {
                     </div>
                     <button
                         onClick={() => {
-                            dispatch(setSearchedSongs([]));
+                            dispatch(clearSearchState());
                             cancelLoading();
                         }}
                         className="text-xs font-bold text-primary hover:bg-primary/10 dark:hover:bg-red-900/10 px-3 py-1.5 rounded-full transition-all"
