@@ -421,7 +421,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                     animate={{ y: 0 }}
                                     exit={{ y: '100%' }}
                                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                                    className="fixed bottom-0 left-0 right-0 z-[250] bg-gray-900 rounded-t-[32px] p-6 pb-12 border-t border-white/10"
+                                    className="fixed bottom-0 left-0 right-0 z-[250] max-h-[85dvh] overflow-y-auto custom-scrollbar bg-gray-900 rounded-t-[32px] p-6 pb-12 border-t border-white/10"
                                 >
                                     <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-8" />
 
