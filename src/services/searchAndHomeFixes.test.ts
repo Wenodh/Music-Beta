@@ -4,6 +4,8 @@ import musicPlayerReducer, {
     setIsSearching,
     setSearchError,
     setSearchQueryState,
+    clearSearchState,
+    setSearchedSongs,
     playMusic,
 } from '../features/musicplayer/musicPlayerSlice';
 import uiReducer, { showToast } from '../features/ui/uiSlice';
@@ -41,6 +43,21 @@ describe('Search and Home Feed Fixes Unit Tests', () => {
         store.dispatch(setSearchError(null));
         expect(store.getState().musicPlayer.isSearching).toBe(false);
         expect(store.getState().musicPlayer.searchError).toBeNull();
+    });
+
+    it('clears search results, query, loading and error together', () => {
+        store.dispatch(setSearchQueryState('unknown artist'));
+        store.dispatch(setSearchedSongs({ songs: { results: [{ id: 'stale' }] } }));
+        store.dispatch(setIsSearching(true));
+        store.dispatch(setSearchError('Failed to fetch search results.'));
+
+        store.dispatch(clearSearchState());
+
+        const state = store.getState().musicPlayer;
+        expect(state.searchedSongs).toEqual([]);
+        expect(state.searchQuery).toBe('');
+        expect(state.isSearching).toBe(false);
+        expect(state.searchError).toBeNull();
     });
 
     it('2. mapApiSongToSong normalizes raw JioSaavn search/detail response into canonical Song format', () => {
