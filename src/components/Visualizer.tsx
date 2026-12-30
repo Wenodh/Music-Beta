@@ -56,7 +56,7 @@ const Visualizer: React.FC<VisualizerProps> = ({ audioRefs, isPlaying }) => {
     }, [equalizerSettings]);
 
     useEffect(() => {
-        if (visualizerStyle === 'none' || !isPlaying || document.hidden) return;
+        if (visualizerStyle === 'none' || !isPlaying) return;
 
         const canvas = canvasRef.current;
         const sharedAnalyser = audioEngine.getAnalyser();
