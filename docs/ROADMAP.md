@@ -1,5 +1,33 @@
 # 🗺️ Vibe On — Engineering Roadmap
 
+## 🎨 Expanded player light-theme support — 30 Dec 2026
+
+<kbd>Implementation: committed to expanded-player theme branch</kbd> <kbd>Automated validation: pending</kbd>
+
+- [x] Drive expanded-player appearance from the persisted Redux theme instead of forcing a dark surface.
+- [x] Add a soft light-mode background while retaining the album-art glow and visualizer experience.
+- [x] Adapt primary/secondary text, volume control, progress track, action sheets and nested Lyrics, Queue and Track Info surfaces.
+- [x] Preserve the immersive dark appearance and keep OLED mode dark.
+- [x] Add regression tests for Light, Dark and OLED theme selection.
+- [ ] Run lint, typecheck, unit tests, web build and Android build on the updated branch.
+- [ ] Verify Light/Dark/OLED switching and all nested overlays on a physical Android device.
+
+**Expected behavior:** Expanding the player in Light mode displays a coherent light surface with readable dark text and light translucent controls. Dark and OLED modes retain their dark appearance. Theme changes are reflected immediately while the player is open.
+
+
+## 🎼 Provider malformed-response fallback — 30 Dec 2026
+
+<kbd>Implementation: committed to reliability fix branch</kbd> <kbd>Automated validation: pending</kbd>
+
+- [x] Distinguish HTTP-success responses with unsupported payload shapes from network, timeout, HTTP and cancellation failures.
+- [x] Skip retries against the same provider when its response shape is invalid; immediately try the alternate provider.
+- [x] Exclude invalid-payload responses from network circuit-breaker counts while tracking them separately in diagnostics metrics.
+- [x] Preserve stale-cache fallback when neither provider returns a valid response.
+- [x] Add regression coverage for immediate fallback and repeated malformed responses without network-breaker trips.
+- [ ] Run lint, typecheck, unit tests and Android build on the updated branch.
+
+**Expected behavior:** A malformed response from one music provider must not waste retries or quarantine a provider as though its network were down. The alternate provider is attempted immediately.
+
 > **Last reviewed:** 30 December 2026  
 > **Scope:** Current repository implementation and active reliability/security work  
 > **Live work:** [PR #148 — Security, Android Playback & Runtime Resilience](https://github.com/Wenodh/Music-Beta/pull/148)

@@ -40,6 +40,44 @@ describe('MusicApiService Fallback & Caching', () => {
         expect(result.data.data[0].title).toBe('Fallback Song');
     });
 
+    it('should immediately fall back when the primary provider returns a malformed payload', async () => {
+        (axios.get as any)
+            .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: { value: true } } })
+            .mockResolvedValueOnce({
+                data: { status: 'SUCCESS', data: [{ id: 'secondary-1', title: 'Secondary Song' }] },
+            });
+
+        const result = await service.fetchWithFallback('/api/search/songs?query=invalid-primary');
+
+        expect(axios.get).toHaveBeenCalledTimes(2);
+        expect(String((axios.get as any).mock.calls[0][0])).toContain('jiosaavn-api-cyan-theta');
+        expect(String((axios.get as any).mock.calls[1][0])).toContain('elitejiosaavn-api');
+        expect(result.provider).toBe('secondary');
+        expect(result.data.data[0].title).toBe('Secondary Song');
+    });
+
+    it('should not trip network circuit breakers for malformed provider payloads', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            for (let index = 0; index < 3; index += 1) {
+                (axios.get as any)
+                    .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } })
+                    .mockResolvedValueOnce({ data: { status: 'SUCCESS', unexpected: true } });
+
+                await expect(service.fetchWithFallback(`/api/search/songs?query=invalid-${index}`))
+                    .rejects.toThrow('Malformed payload from secondary');
+            }
+
+            expect(axios.get).toHaveBeenCalledTimes(6);
+            expect(warn).toHaveBeenCalledTimes(6);
+            expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('Circuit breaker tripped'));
+            expect(service.getCacheStats().metrics.invalidProviderResponses).toBe(6);
+            expect(service.getCacheStats().metrics.providerFailures).toBe(0);
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
     it('should fallback to cached data when both providers fail', async () => {
         (axios.get as any).mockResolvedValueOnce({
             data: { status: 'SUCCESS', data: [{ id: '3', title: 'Cached Song' }] },

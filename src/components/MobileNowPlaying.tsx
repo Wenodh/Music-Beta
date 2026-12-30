@@ -17,6 +17,7 @@ import { openPlaylistModal, setEqualizerOpen } from '../features/ui/uiSlice';
 import Visualizer from './Visualizer';
 import ProgressScrubber from './ProgressScrubber';
 import VolumeSlider from './VolumeSlider';
+import { isExpandedPlayerLightTheme } from '../utils/expandedPlayerTheme';
 import Lyrics from './Lyrics';
 import { QueueContent } from './QueueContent';
 import { useBackHandler } from '../hooks/useBackHandler';
@@ -61,6 +62,8 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
     const currentTime = playbackPosition.songId === currentSong?.id ? playbackPosition.position : persistedCurrentTime;
     const { favorites } = useAppSelector(state => state.library);
     const { theme } = useAppSelector(state => state.ui);
+    // OLED remains dark even if an inconsistent persisted theme value is encountered.
+    const isLightTheme = isExpandedPlayerLightTheme(theme);
     const { isJoined } = useAppSelector(state => state.session);
 
     // States for overlays
@@ -169,7 +172,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                         }
                     }}
                     transition={{ type: 'spring', damping: 25, stiffness: 200, mass: 0.8 }}
-                    className="fixed inset-0 z-[220] bg-gray-950 flex flex-col text-white overflow-hidden"
+                    className={`expanded-player-surface fixed inset-0 z-[220] flex flex-col overflow-hidden ${isLightTheme ? 'expanded-player-light' : theme.isOled ? 'bg-black text-white' : 'bg-gray-950 text-white'}`}
                 >
                     {/* Full Background Visualizer */}
                     <div className="absolute inset-0 z-0">
@@ -178,7 +181,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                             style={{ backgroundColor: theme.accentColor }}
                         />
                         <Visualizer audioRefs={audioRefs} isPlaying={isPlaying} />
-                        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
+                        <div className={`absolute inset-0 bg-gradient-to-b ${isLightTheme ? 'from-white/20 via-transparent to-slate-900/10' : 'from-black/20 via-transparent to-black/60'}`} />
                     </div>
 
                     {/* Header */}
@@ -260,7 +263,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                             {/* Direct Vertical Volume Slider beside Album Art (Mobile & Desktop) */}
                             <div
                                 data-testid="expanded-volume-control"
-                                className="flex flex-col items-center justify-between h-[210px] xs:h-[230px] sm:h-[260px] w-11 xs:w-12 sm:w-14 py-3 px-1 rounded-2xl sm:rounded-3xl bg-black/40 backdrop-blur-xl border border-white/10 shadow-2xl select-none shrink-0"
+                                className={`expanded-player-volume flex flex-col items-center justify-between h-[210px] xs:h-[230px] sm:h-[260px] w-11 xs:w-12 sm:w-14 py-3 px-1 rounded-2xl sm:rounded-3xl backdrop-blur-xl border shadow-2xl select-none shrink-0 ${isLightTheme ? 'bg-slate-900/5 border-slate-900/10' : 'bg-black/40 border-white/10'}`}
                             >
                                 <div className="relative flex-1 flex items-center justify-center py-2 w-full">
                                     <VolumeSlider
@@ -270,14 +273,14 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                         orientation="vertical"
                                         onPreview={onVolumePreview}
                                         onCommit={onVolumeCommit}
-                                        sliderClassName="w-28 xs:w-32 sm:w-36 h-2.5 -rotate-90 origin-center rounded-lg appearance-none cursor-pointer transition-colors bg-white/15"
+                                        sliderClassName={`w-28 xs:w-32 sm:w-36 h-2.5 -rotate-90 origin-center rounded-lg appearance-none cursor-pointer transition-colors ${isLightTheme ? 'bg-slate-900/15' : 'bg-white/15'}`}
                                     />
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => dispatch(toggleMute())}
                                     title={isMuted ? "Unmute" : "Mute"}
-                                    className="p-1 xs:p-1.5 rounded-full hover:bg-white/10 active:scale-90 transition-transform text-gray-300 hover:text-white"
+                                    className={`p-1 xs:p-1.5 rounded-full active:scale-90 transition-transform text-gray-300 ${isLightTheme ? "hover:bg-slate-900/5 hover:text-slate-900" : "hover:bg-white/10 hover:text-white"}`}
                                 >
                                     {isMuted || effectiveVolume === 0 ? <HiSpeakerXMark size={18} className="text-red-400 sm:w-5 sm:h-5" /> : <HiSpeakerWave size={18} className="sm:w-5 sm:h-5" />}
                                 </button>
@@ -306,7 +309,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                             <div className="w-full">
                                 <ProgressScrubber
                                     onChange={handleProgressChange}
-                                    trackColor="rgba(255,255,255,0.1)"
+                                    trackColor={isLightTheme ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.1)'}
                                     accentColor={theme.accentColor}
                                     className="w-full h-1.5 rounded-full appearance-none cursor-pointer mb-3"
                                     isPlaying={isPlaying}
@@ -323,7 +326,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 <button
                                     data-testid="shuffle-button"
                                     onClick={() => dispatch(toggleShuffle())}
-                                    className={`p-2 transition-all ${shuffle ? 'text-white' : 'text-gray-500'}`}
+                                    className={`p-2 transition-all ${shuffle ? (isLightTheme ? 'text-primary' : 'text-white') : 'text-gray-500'}`}
                                 >
                                     <PiShuffleBold className="w-5 h-5 sm:w-6 sm:h-6" style={shuffle ? { color: theme.accentColor } : {}} />
                                 </button>
@@ -337,7 +340,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 <button
                                     data-testid="repeat-button"
                                     onClick={() => dispatch(toggleRepeatMode())}
-                                    className={`p-2 transition-all ${repeatMode !== 'none' ? 'text-white' : 'text-gray-500'}`}
+                                    className={`p-2 transition-all ${repeatMode !== 'none' ? (isLightTheme ? 'text-primary' : 'text-white') : 'text-gray-500'}`}
                                 >
                                     {repeatMode === 'one' ? (
                                         <PiRepeatOnceBold className="w-5 h-5 sm:w-6 sm:h-6" style={{ color: theme.accentColor }} />
@@ -414,14 +417,14 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                     animate={{ opacity: 1 }}
                                     exit={{ opacity: 0 }}
                                     onClick={() => setIsMoreMenuOpen(false)}
-                                    className="fixed inset-0 z-[240] bg-black/60 backdrop-blur-sm"
+                                    className={`fixed inset-0 z-[240] backdrop-blur-sm ${isLightTheme ? 'bg-slate-900/20' : 'bg-black/60'}`}
                                 />
                                 <motion.div
                                     initial={{ y: '100%' }}
                                     animate={{ y: 0 }}
                                     exit={{ y: '100%' }}
                                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                                    className="fixed bottom-0 left-0 right-0 z-[250] max-h-[85dvh] overflow-y-auto custom-scrollbar bg-gray-900 rounded-t-[32px] p-6 pb-12 border-t border-white/10"
+                                    className={`expanded-player-surface fixed bottom-0 left-0 right-0 z-[250] max-h-[85dvh] overflow-y-auto custom-scrollbar rounded-t-[32px] p-6 pb-12 border-t ${isLightTheme ? 'expanded-player-light border-slate-900/10' : 'bg-gray-900 border-white/10'}`}
                                 >
                                     <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-8" />
 
@@ -553,7 +556,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 animate={{ y: 0 }}
                                 exit={{ y: '100%' }}
                                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                                className="fixed inset-0 z-[230] bg-black/90 backdrop-blur-2xl flex flex-col"
+                                className={`expanded-player-surface fixed inset-0 z-[230] backdrop-blur-2xl flex flex-col ${isLightTheme ? 'expanded-player-light' : 'bg-black/90'}`}
                             >
                                 <div className="flex items-center justify-between p-6 border-b border-white/10">
                                     <h2 className="text-xl font-bold">Lyrics</h2>
@@ -583,7 +586,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 animate={{ y: 0 }}
                                 exit={{ y: '100%' }}
                                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                                className="fixed inset-0 z-[230] bg-black/90 backdrop-blur-2xl flex flex-col"
+                                className={`expanded-player-surface fixed inset-0 z-[230] backdrop-blur-2xl flex flex-col ${isLightTheme ? 'expanded-player-light' : 'bg-black/90'}`}
                             >
                                 <div className="flex items-center justify-between p-6 border-b border-white/10">
                                     <div className="flex items-center gap-2">
@@ -610,14 +613,14 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                     animate={{ opacity: 1 }}
                                     exit={{ opacity: 0 }}
                                     onClick={() => setIsVolumeSheetOpen(false)}
-                                    className="fixed inset-0 z-[400] bg-black/70 backdrop-blur-sm"
+                                    className={`fixed inset-0 z-[400] backdrop-blur-sm ${isLightTheme ? 'bg-slate-900/20' : 'bg-black/70'}`}
                                 />
                                 <motion.div
                                     initial={{ y: '100%' }}
                                     animate={{ y: 0 }}
                                     exit={{ y: '100%' }}
                                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                                    className="fixed bottom-0 left-0 right-0 z-[410] bg-gray-900 rounded-t-[32px] p-6 pb-12 pb-safe border-t border-white/10 select-none shadow-[0_-10px_40px_rgba(0,0,0,0.8)]"
+                                    className={`expanded-player-surface fixed bottom-0 left-0 right-0 z-[410] rounded-t-[32px] p-6 pb-12 pb-safe border-t select-none shadow-2xl ${isLightTheme ? 'expanded-player-light border-slate-900/10' : 'bg-gray-900 border-white/10'}`}
                                 >
                                     <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-6" />
 
@@ -706,7 +709,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                                 animate={{ y: 0 }}
                                 exit={{ y: '100%' }}
                                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                                className="fixed inset-0 z-[230] bg-black/90 backdrop-blur-2xl flex flex-col"
+                                className={`expanded-player-surface fixed inset-0 z-[230] backdrop-blur-2xl flex flex-col ${isLightTheme ? 'expanded-player-light' : 'bg-black/90'}`}
                             >
                                 <div className="flex items-center justify-between p-6 border-b border-white/10">
                                     <h2 className="text-xl font-bold">Track Info</h2>

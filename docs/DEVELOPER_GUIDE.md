@@ -8,6 +8,10 @@ Welcome to the **Vibe On** Canonical Developer Guide. This document serves as th
 
 Use [the engineering roadmap](ROADMAP.md) as the source of truth for active work and validation. This guide is the canonical developer reference; historical audit documents are not live status reports.
 
+### Expanded player theming
+
+The full-screen mobile player reads `state.ui.theme` and follows the app's explicit `darkMode` setting. Light mode uses a light gradient surface, dark readable secondary text, translucent light controls and a low-contrast progress/volume track while preserving album artwork and the visualizer. Dark mode retains the immersive dark surface. OLED mode always stays dark. The More, Lyrics, Queue, Volume and Track Info overlays use the same theme contract. Do not infer the player theme from `prefers-color-scheme` or the device setting; the app's Redux theme is authoritative.
+
 ### Runtime boundaries
 
 | Concern | Current behavior | Important limitation |
@@ -523,3 +527,20 @@ Automatic GitHub Actions workflows run only as a result of changes merged/pushed
 - Reset pagination, exhaustion and in-flight load-more state for each new query, but do not reset the category selection.
 - Keep all category tabs visible, including categories with zero matches, so users can switch filters consistently between searches.
 - Show a category-specific empty state when the selected filter has no matches.
+
+
+## Music API provider failure classification and fallback
+
+```text
+Provider request
+  ├─ Valid supported payload → normalize, cache and reset that provider's failure counter
+  ├─ HTTP 2xx with unsupported payload → classify as invalid response, do not retry or trip network breaker, try alternate provider
+  ├─ Network / timeout / retryable 5xx → bounded retry, then count provider failure and try alternate provider
+  ├─ HTTP 429 → respect Retry-After when practical; do not wait excessively in an interactive request
+  ├─ Non-retryable 4xx → do not retry or count as provider instability
+  └─ Cancellation → stop immediately without counting a provider failure
+
+If neither provider supplies a valid response, serve stale cached data when available; otherwise surface the last provider error.
+```
+
+Malformed payloads are tracked separately through the `invalidProviderResponses` metric. They are not network failures and must never increment the provider circuit-breaker counter. Keep response validation strict: do not cache or normalize arbitrary non-empty objects as successful music results. Regression coverage lives in `src/services/musicApiService.test.ts`.
