@@ -40,3 +40,8 @@ The expanded mobile player exposes **Download for offline** in its More action s
 ## Defensive Library sorting
 
 Offline track metadata can be incomplete, especially when provider metadata is missing or older records are loaded. Library text sorting normalizes missing values to an empty string before calling `localeCompare`. The same comparator is used for song names and artist names in offline, favorites and playlist views so one malformed record cannot crash the Library screen.
+
+
+## Context-based Explorer playback queues
+
+Selecting a song from Search, Explore, an artist page, an album page or a playlist replaces the current queue with the selected song followed by the remaining tracks in that same collection. Tracks before the selected song are not added. The queue is built from the full currently loaded collection rather than only the visible viewport. Merely navigating between collection pages does not replace the active queue. Manually added tracks continue to use the existing add-to-queue flow.
