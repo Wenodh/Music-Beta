@@ -114,12 +114,12 @@ flowchart TD
 
 - [x] Align `package.json` and `package-lock.json` to `1.0.9`.
 - [x] Make Gradle derive `versionName` from root `package.json`.
-- [x] Increment Android `versionCode` to `12`.
+- [x] Increment Android `versionCode` to `13`.
 - [x] Separate unsigned debug CI builds from signed release builds.
 - [x] Add version-tag (`vX.Y.Z`) validation and signed APK/AAB artifact publishing in GitHub Actions.
 - [x] Document local signing, GitHub Actions signing secrets and manual Play Console upload.
 - [ ] Run the updated Android workflow on the current PR head.
-- [ ] Generate and install the signed 1.0.8 candidate; verify the upload certificate matches Play Console.
+- [ ] Generate and install the signed 1.0.9 candidate; verify the upload certificate matches Play Console.
 - [ ] Upload the AAB to Play Console internal testing and complete release acceptance.
 
 **Release workflow:** Pull requests and feature-branch pushes do not run GitHub Actions. After each change reaches `main`, the version automation increments the patch version and Android `versionCode`; the automatic quality, Android debug and Calling E2E pipelines run against that updated version. Signed APK/AAB artifacts are produced only by an intentional manual Android workflow dispatch with the release option enabled. The workflow does not upload to Play Console automatically.
