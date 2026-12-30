@@ -549,7 +549,7 @@ Malformed payloads are tracked separately through the `invalidProviderResponses`
 ## Visualizer performance and compatibility
 
 - New player state defaults to `visualizerStyle: 'none'`; an existing persisted visualizer choice is preserved by Redux Persist.
-- `None` does not mount an analyser/render loop or initialize Web Audio solely for visualization. If the equalizer is enabled, Web Audio may still initialize because the equalizer requires it.
+- `None` does not start analyser reads or a render loop, and does not initialize Web Audio solely for visualization. If the equalizer is enabled, Web Audio may still initialize because the equalizer requires it.
 - The existing Bars style is the lightweight option and is throttled to approximately 15 rendered updates per second. Other visual styles are opt-in and target approximately 30 rendered updates per second.
 - Visualizer drawing pauses while the document is backgrounded and resumes when it becomes visible. Playback is not paused or modified by visualizer lifecycle changes.
 - Native Android Media3 playback does not currently expose its audio session to this Web Audio canvas visualizer. Native Android Visualizer API integration and device-specific performance adaptation remain separate follow-up work; do not describe the current change as native visualizer support.
