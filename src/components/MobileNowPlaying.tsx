@@ -171,7 +171,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({
                         }
                     }}
                     transition={{ type: 'spring', damping: 25, stiffness: 200, mass: 0.8 }}
-                    className={`expanded-player-surface fixed inset-0 z-[220] flex flex-col overflow-hidden ${isLightTheme ? 'expanded-player-light' : 'bg-gray-950 text-white'}`}
+                    className={`expanded-player-surface fixed inset-0 z-[220] flex flex-col overflow-hidden ${isLightTheme ? 'expanded-player-light' : theme.isOled ? 'bg-black text-white' : 'bg-gray-950 text-white'}`}
                 >
                     {/* Full Background Visualizer */}
                     <div className="absolute inset-0 z-0">
