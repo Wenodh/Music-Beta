@@ -226,3 +226,58 @@ html:not(.dark) .home-content :is(p, h1, h2, h3, h4, span).text-white:not(button
 html:not(.dark) .home-content .home-arcade-card .text-gray-300 {
   color: #e2e8f0 !important;
 }
+
+
+/*
+ * Expanded player theme contract. The player follows the app's explicit Redux
+ * theme, not the device/browser preference. Keep the immersive visualizer
+ * while adapting player surfaces and secondary text for Light mode.
+ */
+.expanded-player-light {
+  color: #0f172a;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.96) 42%, transparent 78%),
+    linear-gradient(180deg, #f8fafc 0%, #eef2f7 58%, #e2e8f0 100%);
+}
+
+.expanded-player-light .text-gray-300,
+.expanded-player-light .text-gray-400,
+.expanded-player-light .text-gray-500 {
+  color: #64748b !important;
+}
+
+.expanded-player-light .text-gray-200 {
+  color: #334155 !important;
+}
+
+.expanded-player-light [class~="bg-gray-900"] {
+  background-color: rgba(255,255,255,0.94) !important;
+}
+
+.expanded-player-light [class~="bg-black/40"] {
+  background-color: rgba(15,23,42,0.045) !important;
+}
+
+.expanded-player-light [class~="bg-white/5"],
+.expanded-player-light [class~="bg-white/10"],
+.expanded-player-light [class~="bg-white/15"],
+.expanded-player-light [class~="bg-white/20"] {
+  background-color: rgba(15,23,42,0.045) !important;
+}
+
+.expanded-player-light [class~="border-white/10"],
+.expanded-player-light [class~="border-white/5"] {
+  border-color: rgba(15,23,42,0.09) !important;
+}
+
+.expanded-player-light [class~="hover:bg-white/10"]:hover,
+.expanded-player-light [class~="hover:bg-white/15"]:hover,
+.expanded-player-light [class~="hover:bg-white/20"]:hover {
+  background-color: rgba(15,23,42,0.08) !important;
+}
+
+.expanded-player-light .expanded-player-volume {
+  background: rgba(255,255,255,0.66);
+  border-color: rgba(15,23,42,0.10);
+  box-shadow: 0 12px 32px rgba(15,23,42,0.08);
+}

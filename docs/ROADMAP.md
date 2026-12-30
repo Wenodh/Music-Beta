@@ -1,5 +1,20 @@
 # 🗺️ Vibe On — Engineering Roadmap
 
+## 🎨 Expanded player light-theme support — 30 Dec 2026
+
+<kbd>Implementation: committed to expanded-player theme branch</kbd> <kbd>Automated validation: pending</kbd>
+
+- [x] Drive expanded-player appearance from the persisted Redux theme instead of forcing a dark surface.
+- [x] Add a soft light-mode background while retaining the album-art glow and visualizer experience.
+- [x] Adapt primary/secondary text, volume control, progress track, action sheets and nested Lyrics, Queue and Track Info surfaces.
+- [x] Preserve the immersive dark appearance and keep OLED mode dark.
+- [x] Add regression tests for Light, Dark and OLED theme selection.
+- [ ] Run lint, typecheck, unit tests, web build and Android build on the updated branch.
+- [ ] Verify Light/Dark/OLED switching and all nested overlays on a physical Android device.
+
+**Expected behavior:** Expanding the player in Light mode displays a coherent light surface with readable dark text and light translucent controls. Dark and OLED modes retain their dark appearance. Theme changes are reflected immediately while the player is open.
+
+
 ## 🎼 Provider malformed-response fallback — 30 Dec 2026
 
 <kbd>Implementation: committed to reliability fix branch</kbd> <kbd>Automated validation: pending</kbd>
