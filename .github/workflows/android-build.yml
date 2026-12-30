@@ -105,7 +105,7 @@ jobs:
         if: env.RELEASE_BUILD == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: vibeon-${{ github.ref_name }}-release-apk
+          name: vibeon-${{ github.sha }}-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -114,7 +114,7 @@ jobs:
         if: env.RELEASE_BUILD == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: vibeon-${{ github.ref_name }}-play-aab
+          name: vibeon-${{ github.sha }}-play-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 90
