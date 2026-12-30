@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
-import { setSearchedSongs, setIsSearching, setSearchError, setSearchQueryState, setSettingsOpen } from '../features/musicplayer/musicPlayerSlice';
+import { setSearchedSongs, setIsSearching, setSearchError, setSearchQueryState, clearSearchState, setSettingsOpen } from '../features/musicplayer/musicPlayerSlice';
 import { IoSearchOutline, IoCompassOutline, IoGlobeOutline, IoPeopleOutline, IoGameControllerOutline } from 'react-icons/io5';
 import { setIsFriendsModalOpen } from '../features/friends/friendsSlice';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +13,7 @@ const Navbar: React.FC<{ focusSearch?: boolean; isVisible?: boolean }> = ({ focu
     const navigate = useNavigate();
     const inputRef = React.useRef<HTMLInputElement>(null);
     const navRef = React.useRef<HTMLElement>(null);
-    const { isSearching } = useAppSelector((state) => state.musicPlayer);
+    const { isSearching, searchQuery: globalSearchQuery } = useAppSelector((state) => state.musicPlayer);
     const [searchQuery, setSearchQuery] = useState('');
     const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -119,6 +119,15 @@ const Navbar: React.FC<{ focusSearch?: boolean; isVisible?: boolean }> = ({ focu
             }
         };
     }, [debouncedSearch]);
+
+    // Keep the navbar's controlled input in sync when search is cleared elsewhere.
+    useEffect(() => {
+        if (globalSearchQuery) return;
+        setSearchQuery('');
+        debouncedSearch.cancel();
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
+    }, [globalSearchQuery, debouncedSearch]);
 
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const query = e.target.value;
