@@ -295,20 +295,17 @@ sequenceDiagram
 - [ ] Validate changing queries while each category filter is selected on web and Android.
 
 
-## 🔎 Three-provider search resilience — 30 Dec 2026
+## 🔎 Two-provider search resilience — 30 Dec 2026
 
-<kbd>Implementation: committed to follow-up PR stacked on #148</kbd> <kbd>Automated validation: pending</kbd> <kbd>Live provider availability: pending device test</kbd>
+<kbd>Implementation: committed to follow-up PR stacked on #148</kbd> <kbd>Automated validation: pending</kbd>
 
-- [x] Add a third independent JioSaavn API host (`https://saavn.sumit.co`) after the existing primary and secondary providers.
-- [x] Keep provider priority deterministic and skip providers whose circuit breakers are cooling down.
-- [x] Count fallback attempts consistently for every provider after the primary.
-- [x] Make malformed-payload diagnostics name the next provider, or clearly state when no providers remain.
+- [x] Keep the configured primary and secondary JioSaavn API hosts in deterministic priority order.
+- [x] Skip providers whose circuit breakers are cooling down.
+- [x] Count fallback attempts consistently for the secondary provider.
 - [x] Add structured, privacy-safe diagnostics (HTTP status, content type, body type, schema keys, collection counts, approximate size, endpoint path and attempt) without logging response values or search terms.
-- [x] Add regression coverage proving malformed payload diagnostics contain useful shape metadata but no user query or response values.
-- [x] Preserve stale-cache fallback when all three providers fail.
-- [x] Add regression coverage for primary + secondary malformed responses followed by a valid tertiary response.
-- [x] Extend malformed-response breaker coverage to all three providers.
+- [x] Add regression coverage proving malformed-payload diagnostics contain useful shape metadata but no user query or response values.
+- [x] Preserve stale-cache fallback when both configured providers fail.
+- [x] Remove the experimental third-party `saavn.sumit.co` provider and its fallback/test references.
 - [ ] Run focused Vitest, lint, typecheck and production build on the PR head.
-- [ ] Verify the tertiary host responds with the expected search schema from Android and web; it is an unofficial external dependency and has no availability SLA.
 
-**Operational boundary:** the tertiary endpoint is a public unofficial API, not a Vibe On-controlled proxy. No credentials or paid service are introduced. If its availability or CORS policy becomes unreliable, replace it with a Vibe On-controlled proxy rather than adding more public hosts.
+**Operational boundary:** Vibe On uses only the primary and secondary public JioSaavn API hosts. Both are unofficial external dependencies and have no availability SLA. Do not silently add another provider; evaluate a Vibe On-controlled proxy if reliability remains insufficient.
