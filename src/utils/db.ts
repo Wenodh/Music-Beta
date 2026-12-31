@@ -4,8 +4,9 @@ import { Song } from '../types/music';
  * Database configuration for offline storage.
  */
 const DB_NAME = 'vibeon_offline';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'songs';
+const LIBRARY_STORE_NAME = 'songLibrary';
 
 /**
  * Interface representing a song stored in IndexedDB.
@@ -18,6 +19,9 @@ export interface OfflineSong extends Song {
     quality?: string;
 }
 
+/** Lightweight Library record; deliberately excludes the potentially large audio blob. */
+export type OfflineSongMetadata = Omit<OfflineSong, 'audioBlob'>;
+
 /**
  * Initializes the IndexedDB database.
  * @returns {Promise<IDBDatabase>} A promise that resolves to the database instance.
@@ -27,9 +31,25 @@ export const initDB = (): Promise<IDBDatabase> => {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
 
         request.onupgradeneeded = (event) => {
-            const db = (event.target as IDBOpenDBRequest).result;
+            const openRequest = event.target as IDBOpenDBRequest;
+            const db = openRequest.result;
             if (!db.objectStoreNames.contains(STORE_NAME)) {
                 db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            }
+
+            if (!db.objectStoreNames.contains(LIBRARY_STORE_NAME)) {
+                const libraryStore = db.createObjectStore(LIBRARY_STORE_NAME, { keyPath: 'id' });
+                // Backfill lightweight records for users upgrading from schema v1.
+                if (openRequest.transaction && openRequest.transaction.objectStoreNames.contains(STORE_NAME)) {
+                    const cursorRequest = openRequest.transaction.objectStore(STORE_NAME).openCursor();
+                    cursorRequest.onsuccess = () => {
+                        const cursor = cursorRequest.result;
+                        if (!cursor) return;
+                        const { audioBlob: _audioBlob, ...metadata } = cursor.value as OfflineSong;
+                        libraryStore.put(metadata);
+                        cursor.continue();
+                    };
+                }
             }
         };
 
@@ -62,19 +82,21 @@ export const saveSongOffline = async (
     };
 
     return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, 'readwrite');
+        const transaction = db.transaction([STORE_NAME, LIBRARY_STORE_NAME], 'readwrite');
         const store = transaction.objectStore(STORE_NAME);
-        const request = store.put(offlineSong);
+        store.put(offlineSong);
+        transaction.objectStore(LIBRARY_STORE_NAME).put((({ audioBlob: _audioBlob, ...metadata }) => metadata)(offlineSong));
 
-        request.onsuccess = () => resolve();
-        request.onerror = () => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => {
             // VIBE-BUG-010: Categorize QuotaExceededError distinctly to prevent futile retries
-            if (request.error?.name === 'QuotaExceededError') {
+            if (transaction.error?.name === 'QuotaExceededError') {
                 reject(new Error('Storage quota exceeded. Please free up disk space to download more songs.'));
             } else {
-                reject(request.error);
+                reject(transaction.error);
             }
         };
+        transaction.onabort = () => reject(transaction.error);
     });
 };
 
@@ -90,6 +112,19 @@ export const getOfflineSongs = async (): Promise<OfflineSong[]> => {
         const request = store.getAll();
 
         request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+};
+
+/**
+ * Retrieves lightweight Library records without reading audio blobs.
+ */
+export const getOfflineSongMetadata = async (): Promise<OfflineSongMetadata[]> => {
+    const db = await initDB();
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction(LIBRARY_STORE_NAME, 'readonly');
+        const request = transaction.objectStore(LIBRARY_STORE_NAME).getAll();
+        request.onsuccess = () => resolve(request.result as OfflineSongMetadata[]);
         request.onerror = () => reject(request.error);
     });
 };
@@ -119,12 +154,12 @@ export const getOfflineSong = async (id: string): Promise<OfflineSong | undefine
 export const deleteOfflineSong = async (id: string): Promise<void> => {
     const db = await initDB();
     return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.delete(id);
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error);
+        const transaction = db.transaction([STORE_NAME, LIBRARY_STORE_NAME], 'readwrite');
+        transaction.objectStore(STORE_NAME).delete(id);
+        transaction.objectStore(LIBRARY_STORE_NAME).delete(id);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
     });
 };
 
@@ -135,12 +170,12 @@ export const deleteOfflineSong = async (id: string): Promise<void> => {
 export const deleteAllDownloads = async (): Promise<void> => {
     const db = await initDB();
     return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.clear();
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error);
+        const transaction = db.transaction([STORE_NAME, LIBRARY_STORE_NAME], 'readwrite');
+        transaction.objectStore(STORE_NAME).clear();
+        transaction.objectStore(LIBRARY_STORE_NAME).clear();
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
     });
 };
 
