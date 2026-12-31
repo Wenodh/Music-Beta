@@ -18,7 +18,7 @@ import { useBackHandler } from '../hooks/useBackHandler';
 import { backNavigationService } from '../services/backNavigationService';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getOfflineSongs, OfflineSong, deleteOfflineSong } from '../utils/db';
+import { getOfflineSongs, getOfflineSongMetadata, OfflineSong, OfflineSongMetadata } from '../utils/db';
 import { extractImageUrl } from '../utils/imageUtils';
 import { showToast } from '../features/ui/uiSlice';
 import { downloadManager, DownloadJob, DownloadSummary } from '../services/downloadManager';
@@ -35,7 +35,9 @@ const Library: React.FC = () => {
     const [newPlaylistName, setNewPlaylistName] = useState('');
     const [isCreating, setIsCreating] = useState(false);
     const [activeTab, setActiveTab] = useState<'favorites' | 'playlists' | 'offline'>('favorites');
-    const [offlineSongs, setOfflineSongs] = useState<(OfflineSong & { imageUrl?: string })[]>([]);
+    const [offlineSongs, setOfflineSongs] = useState<(OfflineSongMetadata & { imageUrl?: string })[]>([]);
+    const offlineCacheLoadedRef = useRef(false);
+    const offlineLoadRequestRef = useRef(0);
 
     const [selectedPlaylist, setSelectedPlaylist] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -116,10 +118,16 @@ const Library: React.FC = () => {
     };
 
     useEffect(() => {
-        if (activeTab === 'offline') {
-            loadOfflineSongs();
+        if (activeTab === 'offline' && !offlineCacheLoadedRef.current) {
+            void loadOfflineSongs();
         }
     }, [activeTab]);
+
+    useEffect(() => {
+        if (offlineCacheLoadedRef.current) {
+            void loadOfflineSongs();
+        }
+    }, [downloadedIds]);
 
     useEffect(() => {
         const unsubscribe = downloadManager.subscribe((jobs, summary) => {
@@ -133,14 +141,25 @@ const Library: React.FC = () => {
     }, []);
 
     const loadOfflineSongs = async () => {
-        revokeAllBlobUrls();
-        const songs = await getOfflineSongs();
-        const songsWithUrls = songs.map(song => {
-            const url = URL.createObjectURL(song.imageBlob);
-            blobUrlsRef.current.add(url);
-            return { ...song, imageUrl: url };
-        });
-        setOfflineSongs(songsWithUrls);
+        const requestId = ++offlineLoadRequestRef.current;
+        try {
+            const songs = await getOfflineSongMetadata();
+            if (requestId !== offlineLoadRequestRef.current) return;
+
+            const nextBlobUrls = new Set<string>();
+            const songsWithUrls = songs.map(song => {
+                const url = URL.createObjectURL(song.imageBlob);
+                nextBlobUrls.add(url);
+                return { ...song, imageUrl: url };
+            });
+
+            blobUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+            blobUrlsRef.current = nextBlobUrls;
+            offlineCacheLoadedRef.current = true;
+            setOfflineSongs(songsWithUrls);
+        } catch (error) {
+            console.error('Failed to load offline Library metadata:', error);
+        }
     };
 
     const handleDeleteOffline = async (e: React.MouseEvent, id: string) => {
@@ -148,17 +167,19 @@ const Library: React.FC = () => {
         await downloadManager.removeDownloadedSong(id);
         dispatch(removeDownloadedId(id));
         dispatch(showToast({ message: 'Removed from offline' }));
-        loadOfflineSongs();
     };
 
-    const playOfflineCollection = (startWithId?: string, shuffle = false) => {
+    const playOfflineCollection = async (startWithId?: string, shuffle = false) => {
         if (offlineSongs.length === 0) return;
 
-        let songsToPlay = [...offlineSongs];
+        // Fetch full records (including audio blobs) only when playback is requested.
+        const storedSongs = await getOfflineSongs();
+        let songsToPlay: OfflineSong[] = storedSongs;
         if (shuffle) {
             songsToPlay = [...songsToPlay].sort(() => Math.random() - 0.5);
         }
 
+        if (songsToPlay.length === 0) return;
         dispatch(setSongs(songsToPlay));
 
         const firstSong = startWithId
