@@ -553,3 +553,12 @@ Malformed payloads are tracked separately through the `invalidProviderResponses`
 - The existing Bars style is the lightweight option and is throttled to approximately 15 rendered updates per second. Other visual styles are opt-in and target approximately 30 rendered updates per second.
 - Visualizer drawing pauses while the document is backgrounded and resumes when it becomes visible. Playback is not paused or modified by visualizer lifecycle changes.
 - Native Android Media3 playback does not currently expose its audio session to this Web Audio canvas visualizer. Native Android Visualizer API integration and device-specific performance adaptation remain separate follow-up work; do not describe the current change as native visualizer support.
+
+
+### Offline Library performance
+
+- IndexedDB schema v2 keeps the full offline playback records in `songs` and a lightweight `songLibrary` store for Library rendering. The lightweight records retain song metadata and artwork but omit the potentially large audio blob.
+- Existing v1 downloads are backfilled into `songLibrary` during the version upgrade; existing audio records remain untouched.
+- Library loads lightweight metadata only on the first Offline visit and reuses artwork object URLs while switching tabs. It refreshes the cache when the Redux downloaded-ID list changes and revokes replaced URLs or all remaining URLs on unmount.
+- Full offline records (including audio blobs) are read only when the user starts offline playback. Download and delete operations update both stores transactionally.
+- Large Favorites and Offline collections no longer run per-card Framer Motion layout/entrance animations during tab mounts. This reduces mount/layout work; it does not implement list virtualization.
