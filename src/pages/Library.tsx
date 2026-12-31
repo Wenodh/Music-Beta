@@ -402,9 +402,6 @@ const Library: React.FC = () => {
                                 return (
                                     <motion.div
                                         key={song.id}
-                                        layout
-                                        initial={{ opacity: 0, scale: 0.9 }}
-                                        animate={{ opacity: 1, scale: 1 }}
                                         className={`group cursor-pointer transition-all ${
                                             viewMode === 'list'
                                                 ? `flex items-center gap-4 p-2 rounded-xl border ${isCurrent ? 'bg-primary/10 border-primary/30' : 'border-transparent hover:bg-gray-50 dark:hover:bg-gray-800/50'}`
@@ -570,9 +567,6 @@ const Library: React.FC = () => {
                                 return (
                                     <motion.div
                                         key={song.id}
-                                        layout
-                                        initial={{ opacity: 0, scale: 0.9 }}
-                                        animate={{ opacity: 1, scale: 1 }}
                                         className={`group cursor-pointer transition-all ${
                                             viewMode === 'list'
                                                 ? `flex items-center gap-4 p-2 rounded-xl border ${isCurrent ? 'bg-primary/10 border-primary/30' : 'border-transparent hover:bg-gray-50 dark:hover:bg-gray-800/50'}`
@@ -664,7 +658,6 @@ const Library: React.FC = () => {
                     }).map((playlist) => (
                         <motion.div
                             key={playlist.id}
-                            layout
                             className={`group cursor-pointer ${viewMode === 'list' ? 'flex items-center gap-4 p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50' : ''}`}
                             onClick={() => setSelectedPlaylist(playlist.id)}
                         >
