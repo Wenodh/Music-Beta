@@ -92,7 +92,10 @@ const Library: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        return () => revokeAllBlobUrls();
+        return () => {
+            offlineLoadRequestRef.current += 1;
+            revokeAllBlobUrls();
+        };
     }, [revokeAllBlobUrls]);
 
     useEffect(() => {
@@ -117,30 +120,7 @@ const Library: React.FC = () => {
         navigate(`/library?tab=${tab}`, { replace: true });
     };
 
-    useEffect(() => {
-        if (activeTab === 'offline' && !offlineCacheLoadedRef.current) {
-            void loadOfflineSongs();
-        }
-    }, [activeTab]);
-
-    useEffect(() => {
-        if (offlineCacheLoadedRef.current) {
-            void loadOfflineSongs();
-        }
-    }, [downloadedIds]);
-
-    useEffect(() => {
-        const unsubscribe = downloadManager.subscribe((jobs, summary) => {
-            const map = new Map<string, DownloadJob>();
-            jobs.forEach(j => map.set(j.id, j));
-            setDownloadJobsMap(map);
-            setDownloadSummary(summary);
-        });
-
-        return () => unsubscribe();
-    }, []);
-
-    const loadOfflineSongs = async () => {
+    const loadOfflineSongs = useCallback(async () => {
         const requestId = ++offlineLoadRequestRef.current;
         try {
             const songs = await getOfflineSongMetadata();
@@ -160,7 +140,30 @@ const Library: React.FC = () => {
         } catch (error) {
             console.error('Failed to load offline Library metadata:', error);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        if (activeTab === 'offline' && !offlineCacheLoadedRef.current) {
+            void loadOfflineSongs();
+        }
+    }, [activeTab, loadOfflineSongs]);
+
+    useEffect(() => {
+        if (offlineCacheLoadedRef.current) {
+            void loadOfflineSongs();
+        }
+    }, [downloadedIds, loadOfflineSongs]);
+
+    useEffect(() => {
+        const unsubscribe = downloadManager.subscribe((jobs, summary) => {
+            const map = new Map<string, DownloadJob>();
+            jobs.forEach(j => map.set(j.id, j));
+            setDownloadJobsMap(map);
+            setDownloadSummary(summary);
+        });
+
+        return () => unsubscribe();
+    }, []);
 
     const handleDeleteOffline = async (e: React.MouseEvent, id: string) => {
         e.stopPropagation();
