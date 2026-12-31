@@ -562,3 +562,6 @@ Malformed payloads are tracked separately through the `invalidProviderResponses`
 - Library loads lightweight metadata only on the first Offline visit and reuses artwork object URLs while switching tabs. It refreshes the cache when the Redux downloaded-ID list changes and revokes replaced URLs or all remaining URLs on unmount.
 - Full offline records (including audio blobs) are read only when the user starts offline playback. Download and delete operations update both stores transactionally.
 - Large Favorites and Offline collections no longer run per-card Framer Motion layout/entrance animations during tab mounts. This reduces mount/layout work; it does not implement list virtualization.
+
+
+- Offline Library loading feedback: the first Offline visit shows a centered content-area spinner and “Loading downloads…” until metadata is ready. Cache refreshes keep the existing list visible and show a small non-blocking “Updating downloads…” indicator. Cached tab switches do not show a loader.
