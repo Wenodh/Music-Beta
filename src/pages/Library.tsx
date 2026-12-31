@@ -36,6 +36,7 @@ const Library: React.FC = () => {
     const [isCreating, setIsCreating] = useState(false);
     const [activeTab, setActiveTab] = useState<'favorites' | 'playlists' | 'offline'>('favorites');
     const [offlineSongs, setOfflineSongs] = useState<(OfflineSongMetadata & { imageUrl?: string })[]>([]);
+    const [isOfflineLoading, setIsOfflineLoading] = useState(false);
     const offlineCacheLoadedRef = useRef(false);
     const offlineLoadRequestRef = useRef(0);
 
@@ -122,6 +123,7 @@ const Library: React.FC = () => {
 
     const loadOfflineSongs = useCallback(async () => {
         const requestId = ++offlineLoadRequestRef.current;
+        setIsOfflineLoading(true);
         try {
             const songs = await getOfflineSongMetadata();
             if (requestId !== offlineLoadRequestRef.current) return;
@@ -139,6 +141,10 @@ const Library: React.FC = () => {
             setOfflineSongs(songsWithUrls);
         } catch (error) {
             console.error('Failed to load offline Library metadata:', error);
+        } finally {
+            if (requestId === offlineLoadRequestRef.current) {
+                setIsOfflineLoading(false);
+            }
         }
     }, []);
 
@@ -355,6 +361,12 @@ const Library: React.FC = () => {
 
             {activeTab === 'offline' && (
                 <div className="space-y-6">
+                    {isOfflineLoading && offlineCacheLoadedRef.current && (
+                        <div className="flex items-center gap-2 text-xs text-gray-500" role="status" aria-live="polite">
+                            <span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                            Updating downloads…
+                        </div>
+                    )}
                     {offlineSongs.length > 0 && (
                         <div className="flex gap-2 sm:gap-4 overflow-x-auto pb-2 scrollbar-hide">
                             <button
@@ -375,7 +387,12 @@ const Library: React.FC = () => {
                         ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6"
                         : "space-y-1 sm:space-y-2"
                     }>
-                        {offlineSongs.length > 0 ? (
+                        {isOfflineLoading && !offlineCacheLoadedRef.current ? (
+                            <div className="col-span-full flex min-h-56 flex-col items-center justify-center gap-3 text-sm text-gray-500" role="status" aria-live="polite">
+                                <span className="h-8 w-8 rounded-full border-[3px] border-primary/25 border-t-primary animate-spin" />
+                                <span>Loading downloads…</span>
+                            </div>
+                        ) : offlineSongs.length > 0 ? (
                             [...offlineSongs].sort((a, b) => {
                                 if (sortBy === 'name') return compareLibraryText(a.name, b.name);
                                 if (sortBy === 'artist') return compareLibraryText(a.primaryArtists, b.primaryArtists);
