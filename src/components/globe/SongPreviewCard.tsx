@@ -59,7 +59,8 @@ const SongPreviewCard: React.FC<SongPreviewCardProps> = ({ song, onClose }) => {
                         />
                         <button
                             onClick={handlePlay}
-                            className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-full text-white"
+                            aria-label={isCurrentSong && isPlaying ? 'Pause song' : 'Play song'}
+                            className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity rounded-full text-white"
                         >
                             {isCurrentSong && isPlaying ? <IoPause size={40} /> : <IoPlay size={40} />}
                         </button>
@@ -86,6 +87,8 @@ const SongPreviewCard: React.FC<SongPreviewCardProps> = ({ song, onClose }) => {
 
                             <button
                                 onClick={handleToggleFavorite}
+                                aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                                aria-pressed={isFavorite}
                                 className={`p-3 rounded-full border border-white/10 backdrop-blur-md transition-all active:scale-95 ${isFavorite ? 'text-primary bg-primary/10' : 'text-white bg-white/5'}`}
                             >
                                 {isFavorite ? <IoHeart size={20} /> : <IoHeartOutline size={20} />}
@@ -93,6 +96,7 @@ const SongPreviewCard: React.FC<SongPreviewCardProps> = ({ song, onClose }) => {
 
                             <button
                                 onClick={handleAddToPlaylist}
+                                aria-label="Add to playlist"
                                 className="p-3 rounded-full border border-white/10 backdrop-blur-md text-white bg-white/5 transition-all active:scale-95"
                             >
                                 <IoAdd size={20} />
@@ -102,6 +106,7 @@ const SongPreviewCard: React.FC<SongPreviewCardProps> = ({ song, onClose }) => {
 
                     <button
                         onClick={onClose}
+                        aria-label="Close song preview"
                         className="absolute -top-2 -right-2 p-2 bg-white/10 rounded-full text-white/80 hover:text-white backdrop-blur-xl border border-white/10 transition-colors shadow-lg"
                     >
                         <IoClose size={20} />

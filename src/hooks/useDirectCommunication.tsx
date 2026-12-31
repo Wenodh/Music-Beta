@@ -39,6 +39,7 @@ import {
     removePendingMessageDeliveryLocal,
     removePendingMessageDeliveriesForFriendLocal,
     recordPendingMessageAttemptLocal,
+    blockPendingMessageDeliveryLocal,
     isUserBlockedLocal,
     isMessageReplayOrDuplicateLocal,
     Friend,
@@ -51,6 +52,8 @@ import { aggregateUserPresenceSessions } from '../utils/presenceUtils';
 import { soundService } from '../services/soundService';
 import { nativeCallNotificationService } from '../services/nativeCallNotificationService';
 import { guestSessionService } from '../services/guestSessionService';
+
+const isPeerConnectionClosed = (connection: RTCPeerConnection): boolean => connection.connectionState === 'closed';
 
 export interface DirectCommunicationContextValue {
     sendDirectMessage: (friendId: string, text: string) => Promise<void>;
@@ -387,7 +390,15 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
             }
             return sent;
         } catch (error) {
-            console.error('[DirectComms] Encrypted message delivery failed:', error);
+            const reason = error instanceof Error ? error.message : String(error);
+            if (reason.includes('Verify this contact identity fingerprint')) {
+                // Identity verification is a user action, not a transient transport
+                // failure. Park this delivery until the fingerprint is confirmed.
+                await blockPendingMessageDeliveryLocal(msg.id, reason);
+                console.info('[DirectComms] Delivery paused pending contact identity verification:', friendId);
+            } else {
+                console.error('[DirectComms] Encrypted message delivery failed:', error);
+            }
             return false;
         }
     }, [dispatch, sendToUser]);
@@ -640,7 +651,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
         };
 
         const attemptIceRestart = async () => {
-            if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc ||
+            if (isPeerConnectionClosed(pc) || peerConnectionRef.current !== pc ||
                 iceRestartAttemptsRef.current >= MAX_ICE_RESTART_ATTEMPTS) return;
 
             // ICE restart is another offer. Serialize it with Perfect Negotiation so a network
@@ -654,7 +665,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
             dispatch(updateCallStatus({ status: 'reconnecting', callId: currentCallId }));
             try {
                 const freshConfig = await iceServerService.getIceServers();
-                if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+                if (isPeerConnectionClosed(pc) || peerConnectionRef.current !== pc) return;
                 // Re-check after the async TURN refresh: an ordinary negotiation may have
                 // started while credentials were loading.
                 if (makingOfferRef.current || pc.signalingState !== 'stable' || isSettingRemoteAnswerPendingRef.current) {
@@ -668,7 +679,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 });
                 makingOfferRef.current = true;
                 const offer = await pc.createOffer({ iceRestart: true });
-                if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+                if (isPeerConnectionClosed(pc) || peerConnectionRef.current !== pc) return;
                 if (pc.signalingState !== 'stable' || isSettingRemoteAnswerPendingRef.current) {
                     scheduleIceRestart();
                     return;
@@ -765,11 +776,11 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
 
         if (qualityIntervalRef.current) clearInterval(qualityIntervalRef.current);
         qualityIntervalRef.current = setInterval(async () => {
-            if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+            if (isPeerConnectionClosed(pc) || peerConnectionRef.current !== pc) return;
             try {
                 const stats = await pc.getStats();
                 // A getStats promise can settle after the call was ended or replaced.
-                if (pc.signalingState === 'closed' || peerConnectionRef.current !== pc) return;
+                if (isPeerConnectionClosed(pc) || peerConnectionRef.current !== pc) return;
                 let rttMs: number | null = null;
                 let jitterMs: number | null = null;
                 let packetsLost = 0;
@@ -880,14 +891,22 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 }
 
                 try {
-                    const result = await e2eeService.recordPeerPublicKey(exchange.senderId, exchange.publicKeyJwk, false);
+                    const result = await e2eeService.recordPeerPublicKey(exchange.senderId, exchange.publicKeyJwk);
+                    window.dispatchEvent(new Event('vibeon:peer-key-updated'));
                     if (result.status === 'changed') {
                         console.warn('[DirectComms] Refusing key exchange because peer identity key changed:', exchange.senderId);
                         dispatch(showToast({
-                            message: `Security notice: ${exchange.senderName || 'Contact'} identity key changed. Verify the contact before messaging.`,
+                            message: `Security notice: ${exchange.senderName || 'Contact'} identity key changed. Compare the new fingerprint in this chat before messaging.`,
                             type: 'error',
                         }));
                         return;
+                    }
+
+                    if (result.status === 'new') {
+                        dispatch(showToast({
+                            message: `Verify ${exchange.senderName || 'this contact'}'s encryption fingerprint in this chat before sending or reading encrypted messages.`,
+                            type: 'info',
+                        }));
                     }
 
                     if (exchange.type === 'request') {
@@ -976,7 +995,8 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 let keyChangedAlert = false;
 
                 if (senderPubJwk) {
-                    const keyComparison = await e2eeService.recordPeerPublicKey(incomingPayload.senderId, senderPubJwk, false);
+                    const keyComparison = await e2eeService.recordPeerPublicKey(incomingPayload.senderId, senderPubJwk);
+                    window.dispatchEvent(new Event('vibeon:peer-key-updated'));
                     if (keyComparison.status === 'changed') {
                         keyChangedAlert = true;
                         console.warn(
@@ -990,14 +1010,29 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                     }
                 }
 
-                // Decrypt message if encrypted payload is provided
-                let decryptedText = incomingPayload.text || '';
-                if (incomingPayload.encrypted) {
+                // Direct messages must be encrypted. Never downgrade to a plaintext
+                // body when verification or decryption fails.
+                let decryptedText: string;
+                if (!incomingPayload.encrypted) {
+                    console.warn('[DirectComms] Blocked a plaintext direct message:', incomingPayload.senderId);
+                    decryptedText = '🔒 [Unencrypted message blocked by security policy]';
+                } else {
                     try {
                         decryptedText = await e2eeService.decryptMessage(incomingPayload.senderId, incomingPayload.encrypted);
                     } catch (decErr) {
-                        console.warn('[DirectComms] Decryption failed, falling back to raw text if present:', decErr);
-                        decryptedText = incomingPayload.text || '🔒 [Encrypted message - could not decrypt]';
+                        const reason = decErr instanceof Error ? decErr.message : String(decErr);
+                        if (reason.includes('not verified')) {
+                            // Do not ACK or persist this message yet. The sender's
+                            // durable outbox will retry after the recipient verifies
+                            // the fingerprint, allowing the ciphertext to be decrypted.
+                            dispatch(showToast({
+                                message: `Encrypted message from ${incomingPayload.senderName || 'contact'} is waiting for identity verification.`,
+                                type: 'info',
+                            }));
+                            return;
+                        }
+                        console.warn('[DirectComms] Encrypted message could not be authenticated or decrypted:', decErr);
+                        decryptedText = '🔒 [Encrypted message could not be decrypted]';
                     }
                 }
 
@@ -1478,6 +1513,22 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 return;
             }
 
+            const peerRecord = await e2eeService.getStoredPeerKeyRecord(friendId);
+            if (peerKey && peerRecord?.verificationStatus !== 'verified') {
+                // Do not initiate redundant key exchange or schedule transport retries
+                // when the only blocker is explicit fingerprint confirmation.
+                await blockPendingMessageDeliveryLocal(
+                    msg.id,
+                    'Verify this contact identity fingerprint before sending encrypted messages'
+                );
+                dispatch(showToast({
+                    message: 'Message safely queued. Verify this contact’s identity fingerprint to send it.',
+                    type: 'info',
+                }));
+                window.dispatchEvent(new Event('vibeon:outbox-changed'));
+                return;
+            }
+
             const pending = pendingEncryptedMessagesRef.current.get(friendId) || [];
             if (!pending.some((queuedMessage) => queuedMessage.id === msg.id)) pending.push(msg);
             pendingEncryptedMessagesRef.current.set(friendId, pending);
@@ -1537,7 +1588,9 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
             for (const [friendId, records] of grouped) {
                 if (userIdRef.current !== userId) return;
                 const storedMessages = await getDirectMessagesLocal(friendId);
-                const recordIds = new Set(records.map((record) => record.messageId));
+                const activeRecords = records.filter((record) => !record.blocked);
+                if (activeRecords.length === 0) continue;
+                const recordIds = new Set(activeRecords.map((record) => record.messageId));
                 const queuedMessages = storedMessages.filter((message) => recordIds.has(message.id));
                 if (queuedMessages.length === 0) continue;
 
@@ -1546,14 +1599,14 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 if (peerKey) {
                     for (const message of queuedMessages) {
                         if (userIdRef.current !== userId) return;
-                        const record = records.find((item) => item.messageId === message.id);
+                        const record = activeRecords.find((item) => item.messageId === message.id);
                         if (record && record.nextAttemptAt > Date.now()) continue;
                         await sendEncryptedDirectMessage(friendId, message);
                     }
                     continue;
                 }
 
-                if (records.every((record) => record.nextAttemptAt > Date.now())) continue;
+                if (activeRecords.every((record) => record.nextAttemptAt > Date.now())) continue;
                 const identity = await e2eeService.getOrCreateLocalIdentity();
                 if (userIdRef.current !== userId) return;
                 const requestId = queuedMessages[0].id;
@@ -1589,7 +1642,7 @@ export const DirectCommunicationProvider: React.FC<{ children: React.ReactNode }
                 window.dispatchEvent(new Event('vibeon:outbox-changed'));
             } else {
                 try {
-                    const remaining = await getPendingMessageDeliveriesLocal(userId);
+                    const remaining = (await getPendingMessageDeliveriesLocal(userId)).filter((item) => !item.blocked);
                     if (remaining.length > 0) {
                         const nextAttemptAt = Math.min(...remaining.map((item) => item.nextAttemptAt));
                         const delay = Math.max(1_000, nextAttemptAt - Date.now());

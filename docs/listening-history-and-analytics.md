@@ -1,5 +1,9 @@
 # Vibe On — Listening History & Analytics Architecture
 
+> [!NOTE]
+> **Feature reference:** this document describes intended behavior and design details. Verify the current implementation and platform availability before treating a feature as shipped. Current status: [Engineering Roadmap](ROADMAP.md).
+
+
 > **Sprint Reference**: Sprint 3.4: Listening Analytics & Personal Insights
 > **Status**: Production Implementation
 

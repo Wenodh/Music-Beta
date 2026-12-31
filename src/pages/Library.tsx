@@ -18,11 +18,12 @@ import { useBackHandler } from '../hooks/useBackHandler';
 import { backNavigationService } from '../services/backNavigationService';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getOfflineSongs, OfflineSong, deleteOfflineSong } from '../utils/db';
+import { getOfflineSongs, getOfflineSongMetadata, OfflineSong, OfflineSongMetadata } from '../utils/db';
 import { extractImageUrl } from '../utils/imageUtils';
 import { showToast } from '../features/ui/uiSlice';
 import { downloadManager, DownloadJob, DownloadSummary } from '../services/downloadManager';
 import { Song } from '../types/music';
+import { compareLibraryText } from '../utils/librarySort';
 
 const Library: React.FC = () => {
     const { favorites, playlists, downloadedIds } = useAppSelector((state) => state.library);
@@ -34,7 +35,10 @@ const Library: React.FC = () => {
     const [newPlaylistName, setNewPlaylistName] = useState('');
     const [isCreating, setIsCreating] = useState(false);
     const [activeTab, setActiveTab] = useState<'favorites' | 'playlists' | 'offline'>('favorites');
-    const [offlineSongs, setOfflineSongs] = useState<(OfflineSong & { imageUrl?: string })[]>([]);
+    const [offlineSongs, setOfflineSongs] = useState<(OfflineSongMetadata & { imageUrl?: string })[]>([]);
+    const [isOfflineLoading, setIsOfflineLoading] = useState(false);
+    const offlineCacheLoadedRef = useRef(false);
+    const offlineLoadRequestRef = useRef(0);
 
     const [selectedPlaylist, setSelectedPlaylist] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -89,7 +93,10 @@ const Library: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        return () => revokeAllBlobUrls();
+        return () => {
+            offlineLoadRequestRef.current += 1;
+            revokeAllBlobUrls();
+        };
     }, [revokeAllBlobUrls]);
 
     useEffect(() => {
@@ -114,11 +121,44 @@ const Library: React.FC = () => {
         navigate(`/library?tab=${tab}`, { replace: true });
     };
 
-    useEffect(() => {
-        if (activeTab === 'offline') {
-            loadOfflineSongs();
+    const loadOfflineSongs = useCallback(async () => {
+        const requestId = ++offlineLoadRequestRef.current;
+        setIsOfflineLoading(true);
+        try {
+            const songs = await getOfflineSongMetadata();
+            if (requestId !== offlineLoadRequestRef.current) return;
+
+            const nextBlobUrls = new Set<string>();
+            const songsWithUrls = songs.map(song => {
+                const url = URL.createObjectURL(song.imageBlob);
+                nextBlobUrls.add(url);
+                return { ...song, imageUrl: url };
+            });
+
+            blobUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+            blobUrlsRef.current = nextBlobUrls;
+            offlineCacheLoadedRef.current = true;
+            setOfflineSongs(songsWithUrls);
+        } catch (error) {
+            console.error('Failed to load offline Library metadata:', error);
+        } finally {
+            if (requestId === offlineLoadRequestRef.current) {
+                setIsOfflineLoading(false);
+            }
         }
-    }, [activeTab]);
+    }, []);
+
+    useEffect(() => {
+        if (activeTab === 'offline' && !offlineCacheLoadedRef.current) {
+            void loadOfflineSongs();
+        }
+    }, [activeTab, loadOfflineSongs]);
+
+    useEffect(() => {
+        if (offlineCacheLoadedRef.current) {
+            void loadOfflineSongs();
+        }
+    }, [downloadedIds, loadOfflineSongs]);
 
     useEffect(() => {
         const unsubscribe = downloadManager.subscribe((jobs, summary) => {
@@ -131,33 +171,24 @@ const Library: React.FC = () => {
         return () => unsubscribe();
     }, []);
 
-    const loadOfflineSongs = async () => {
-        revokeAllBlobUrls();
-        const songs = await getOfflineSongs();
-        const songsWithUrls = songs.map(song => {
-            const url = URL.createObjectURL(song.imageBlob);
-            blobUrlsRef.current.add(url);
-            return { ...song, imageUrl: url };
-        });
-        setOfflineSongs(songsWithUrls);
-    };
-
     const handleDeleteOffline = async (e: React.MouseEvent, id: string) => {
         e.stopPropagation();
         await downloadManager.removeDownloadedSong(id);
         dispatch(removeDownloadedId(id));
         dispatch(showToast({ message: 'Removed from offline' }));
-        loadOfflineSongs();
     };
 
-    const playOfflineCollection = (startWithId?: string, shuffle = false) => {
+    const playOfflineCollection = async (startWithId?: string, shuffle = false) => {
         if (offlineSongs.length === 0) return;
 
-        let songsToPlay = [...offlineSongs];
+        // Fetch full records (including audio blobs) only when playback is requested.
+        const storedSongs = await getOfflineSongs();
+        let songsToPlay: OfflineSong[] = storedSongs;
         if (shuffle) {
             songsToPlay = [...songsToPlay].sort(() => Math.random() - 0.5);
         }
 
+        if (songsToPlay.length === 0) return;
         dispatch(setSongs(songsToPlay));
 
         const firstSong = startWithId
@@ -330,6 +361,12 @@ const Library: React.FC = () => {
 
             {activeTab === 'offline' && (
                 <div className="space-y-6">
+                    {isOfflineLoading && offlineCacheLoadedRef.current && (
+                        <div className="flex items-center gap-2 text-xs text-gray-500" role="status" aria-live="polite">
+                            <span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                            Updating downloads…
+                        </div>
+                    )}
                     {offlineSongs.length > 0 && (
                         <div className="flex gap-2 sm:gap-4 overflow-x-auto pb-2 scrollbar-hide">
                             <button
@@ -350,19 +387,21 @@ const Library: React.FC = () => {
                         ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6"
                         : "space-y-1 sm:space-y-2"
                     }>
-                        {offlineSongs.length > 0 ? (
+                        {isOfflineLoading && !offlineCacheLoadedRef.current ? (
+                            <div className="col-span-full flex min-h-56 flex-col items-center justify-center gap-3 text-sm text-gray-500" role="status" aria-live="polite">
+                                <span className="h-8 w-8 rounded-full border-[3px] border-primary/25 border-t-primary animate-spin" />
+                                <span>Loading downloads…</span>
+                            </div>
+                        ) : offlineSongs.length > 0 ? (
                             [...offlineSongs].sort((a, b) => {
-                                if (sortBy === 'name') return a.name.localeCompare(b.name);
-                                if (sortBy === 'artist') return a.primaryArtists.localeCompare(b.primaryArtists);
+                                if (sortBy === 'name') return compareLibraryText(a.name, b.name);
+                                if (sortBy === 'artist') return compareLibraryText(a.primaryArtists, b.primaryArtists);
                                 return 0;
                             }).map((song) => {
                                 const isCurrent = currentSong?.id === song.id;
                                 return (
                                     <motion.div
                                         key={song.id}
-                                        layout
-                                        initial={{ opacity: 0, scale: 0.9 }}
-                                        animate={{ opacity: 1, scale: 1 }}
                                         className={`group cursor-pointer transition-all ${
                                             viewMode === 'list'
                                                 ? `flex items-center gap-4 p-2 rounded-xl border ${isCurrent ? 'bg-primary/10 border-primary/30' : 'border-transparent hover:bg-gray-50 dark:hover:bg-gray-800/50'}`
@@ -516,8 +555,8 @@ const Library: React.FC = () => {
                     }>
                         {favorites.length > 0 ? (
                             [...favorites].sort((a, b) => {
-                                if (sortBy === 'name') return a.name.localeCompare(b.name);
-                                if (sortBy === 'artist') return a.primaryArtists.localeCompare(b.primaryArtists);
+                                if (sortBy === 'name') return compareLibraryText(a.name, b.name);
+                                if (sortBy === 'artist') return compareLibraryText(a.primaryArtists, b.primaryArtists);
                                 // Default 'date' (Recently Added): newest added first
                                 const timeA = a.addedAt ? new Date(a.addedAt).getTime() : 0;
                                 const timeB = b.addedAt ? new Date(b.addedAt).getTime() : 0;
@@ -528,9 +567,6 @@ const Library: React.FC = () => {
                                 return (
                                     <motion.div
                                         key={song.id}
-                                        layout
-                                        initial={{ opacity: 0, scale: 0.9 }}
-                                        animate={{ opacity: 1, scale: 1 }}
                                         className={`group cursor-pointer transition-all ${
                                             viewMode === 'list'
                                                 ? `flex items-center gap-4 p-2 rounded-xl border ${isCurrent ? 'bg-primary/10 border-primary/30' : 'border-transparent hover:bg-gray-50 dark:hover:bg-gray-800/50'}`
@@ -617,12 +653,11 @@ const Library: React.FC = () => {
                     </motion.button>
 
                     {[...playlists].sort((a, b) => {
-                        if (sortBy === 'name') return a.name.localeCompare(b.name);
+                        if (sortBy === 'name') return compareLibraryText(a.name, b.name);
                         return 0;
                     }).map((playlist) => (
                         <motion.div
                             key={playlist.id}
-                            layout
                             className={`group cursor-pointer ${viewMode === 'list' ? 'flex items-center gap-4 p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50' : ''}`}
                             onClick={() => setSelectedPlaylist(playlist.id)}
                         >

@@ -1,12 +1,15 @@
 name: Calling Reliability E2E
 
 on:
-  pull_request:
+  # Run browser E2E only after a merge to main; manual runs remain available.
+  push:
     branches: [ main ]
   workflow_dispatch:
 
 jobs:
   browser-calling:
+    # Automatic E2E follows the version-bump commit created after a merge to main.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[app-version-bump]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

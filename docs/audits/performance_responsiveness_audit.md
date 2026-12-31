@@ -1,5 +1,9 @@
 # Vibe On — Performance & Responsiveness Improvement Audit
 
+> [!WARNING]
+> **Historical audit report.** Findings and line references reflect the repository at the time of the audit, not necessarily the current code. Reproduce and verify each issue before treating it as open. Current work/status: [Engineering Roadmap](../ROADMAP.md).
+
+
 This document outlines the performance, memory, and responsive layout audit conducted on the Vibe On codebase, along with the implemented optimizations and enhancements.
 
 ## 1. Executive Summary

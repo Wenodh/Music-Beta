@@ -9,7 +9,7 @@ interface FetchDetailsResult<T> {
     image: string;
 }
 
-const useFetchDetails = <T extends { name?: string; title?: string }>(
+const useFetchDetails = <T extends { name?: string; title?: string; id?: string; type?: string }>(
     apiUrl: string,
     getImageUrl: (data: T) => string = extractImageUrl as unknown as (data: T) => string
 ): FetchDetailsResult<T> => {

@@ -66,7 +66,7 @@ const SongItem: React.FC<SongItemProps> = React.memo(({
             </div>
             <p className="text-sm font-bold text-center truncate w-full group-hover:text-primary transition-colors">{decodeHtmlEntities(title)}</p>
             {primaryArtists && (
-                <p className="text-xs text-slate-400 text-center truncate w-full mt-0.5 font-medium">
+                <p className="text-xs text-slate-600 dark:text-slate-400 text-center truncate w-full mt-0.5 font-medium">
                     {decodeHtmlEntities(primaryArtists)}
                 </p>
             )}

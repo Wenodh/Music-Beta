@@ -161,3 +161,123 @@ input[type="range"]::-webkit-slider-thumb {
 :root {
   --accent-rgb: 239, 68, 68;
 }
+
+
+/* Keep secondary copy readable in Light mode without changing dark player surfaces. */
+@layer utilities {
+  html:not(.dark) .text-gray-400,
+  html:not(.dark) .text-slate-400,
+  html:not(.dark) .text-gray-300 {
+    color: #64748b !important;
+  }
+
+  html:not(.dark) :is(.bg-gray-950, .bg-gray-900, .bg-slate-950, .bg-slate-900, .bg-black, .glass-panel) .text-gray-400,
+  html:not(.dark) :is(.bg-gray-950, .bg-gray-900, .bg-slate-950, .bg-slate-900, .bg-black, .glass-panel) .text-slate-400,
+  html:not(.dark) :is(.bg-gray-950, .bg-gray-900, .bg-slate-950, .bg-slate-900, .bg-black, .glass-panel) .text-gray-300 {
+    color: #9ca3af !important;
+  }
+}
+
+
+/*
+ * Home theme contract:
+ * Home content must use readable semantic foregrounds in both themes.
+ * Keep this scoped to Home so intentional dark player/overlay surfaces retain
+ * their own foreground colors. The text utility overrides also cover legacy
+ * gray classes still used by Home feed/error/empty states.
+ */
+:root {
+  --home-text-primary: #0f172a;
+  --home-text-secondary: #475569;
+  --home-text-muted: #64748b;
+}
+
+.dark {
+  --home-text-primary: #f8fafc;
+  --home-text-secondary: #cbd5e1;
+  --home-text-muted: #94a3b8;
+}
+
+.home-content {
+  color: var(--home-text-primary);
+}
+
+html:not(.dark) .home-content :is(
+  .text-gray-300,
+  .text-gray-400,
+  .text-gray-500,
+  .text-slate-300,
+  .text-slate-400,
+  .text-slate-500,
+  .text-zinc-400,
+  .text-zinc-500,
+  .text-neutral-400,
+  .text-neutral-500
+) {
+  color: var(--home-text-secondary) !important;
+}
+
+/* White is appropriate on controls and image overlays, not ordinary Home copy. */
+html:not(.dark) .home-content :is(p, h1, h2, h3, h4, span).text-white:not(button *) {
+  color: var(--home-text-primary) !important;
+}
+
+/* The Arcade promo intentionally sits on a dark translucent gradient. */
+html:not(.dark) .home-content .home-arcade-card .text-gray-300 {
+  color: #e2e8f0 !important;
+}
+
+
+/*
+ * Expanded player theme contract. The player follows the app's explicit Redux
+ * theme, not the device/browser preference. Keep the immersive visualizer
+ * while adapting player surfaces and secondary text for Light mode.
+ */
+.expanded-player-light {
+  color: #0f172a;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.96) 42%, transparent 78%),
+    linear-gradient(180deg, #f8fafc 0%, #eef2f7 58%, #e2e8f0 100%);
+}
+
+.expanded-player-light .text-gray-300,
+.expanded-player-light .text-gray-400,
+.expanded-player-light .text-gray-500 {
+  color: #64748b !important;
+}
+
+.expanded-player-light .text-gray-200 {
+  color: #334155 !important;
+}
+
+.expanded-player-light [class~="bg-gray-900"] {
+  background-color: rgba(255,255,255,0.94) !important;
+}
+
+.expanded-player-light [class~="bg-black/40"] {
+  background-color: rgba(15,23,42,0.045) !important;
+}
+
+.expanded-player-light [class~="bg-white/5"],
+.expanded-player-light [class~="bg-white/10"],
+.expanded-player-light [class~="bg-white/15"],
+.expanded-player-light [class~="bg-white/20"] {
+  background-color: rgba(15,23,42,0.045) !important;
+}
+
+.expanded-player-light [class~="border-white/10"],
+.expanded-player-light [class~="border-white/5"] {
+  border-color: rgba(15,23,42,0.09) !important;
+}
+
+.expanded-player-light [class~="hover:bg-white/10"]:hover,
+.expanded-player-light [class~="hover:bg-white/15"]:hover,
+.expanded-player-light [class~="hover:bg-white/20"]:hover {
+  background-color: rgba(15,23,42,0.08) !important;
+}
+
+.expanded-player-light .expanded-player-volume {
+  background: rgba(255,255,255,0.66);
+  border-color: rgba(15,23,42,0.10);
+  box-shadow: 0 12px 32px rgba(15,23,42,0.08);
+}

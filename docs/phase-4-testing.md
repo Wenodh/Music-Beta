@@ -1,5 +1,9 @@
 # Phase 4 Testing, Verification & Device Validation Matrix 🧪📱
 
+> [!WARNING]
+> **Historical verification snapshot.** Test counts, build timings and workflow statuses below describe an earlier run. They do not certify the current PR head. See [Engineering Roadmap](ROADMAP.md) and the latest PR checks.
+
+
 > **Document Status**: Production Test Strategy & Physical Device Checklist
 > **Target Release**: Vibe On v1.0.3
 > **Authors**: Product Quality Assurance & Test Engineering

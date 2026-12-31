@@ -6,7 +6,7 @@ import FlexLayout from './FlexLayout';
 import SongsList from './SongsList';
 import Slider from './Slider';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
-import { setSongs, playMusic, addRecentlyPlayedAlbum } from '../features/musicplayer/musicPlayerSlice';
+import { playFromContext, addRecentlyPlayedAlbum } from '../features/musicplayer/musicPlayerSlice';
 import { openPlaylistModal, showToast } from '../features/ui/uiSlice';
 import { toggleFavoriteCloud } from '../features/library/libraryActions';
 import { IoGridOutline, IoListOutline, IoGlobeOutline, IoFilterOutline, IoPlay, IoHeart, IoHeartOutline, IoAdd, IoPeopleOutline, IoLogoTwitter, IoLogoFacebook, IoCheckmarkCircle } from 'react-icons/io5';
@@ -26,7 +26,7 @@ interface PageTemplateProps {
 const GlobeScene = React.lazy(() => import('./globe/GlobeScene'));
 
 const PageTemplate: React.FC<PageTemplateProps> = ({ apiUrl, getImageUrl = extractImageUrl, title, children }) => {
-    const { details, loading, error, image: fetchedImage } = useFetchDetails(
+    const { details, loading, error, image: fetchedImage } = useFetchDetails<any>(
         apiUrl || '',
         getImageUrl
     );
@@ -47,12 +47,6 @@ const PageTemplate: React.FC<PageTemplateProps> = ({ apiUrl, getImageUrl = extra
     }>({ moreByArtist: [], similarCollections: [] });
 
     const rawSongs = (details as any)?.songs || (details as any)?.topSongs || [];
-
-    useEffect(() => {
-        if (rawSongs && Array.isArray(rawSongs) && rawSongs.length > 0) {
-            dispatch(setSongs(rawSongs));
-        }
-    }, [rawSongs, dispatch]);
 
     useEffect(() => {
         if (details && (details as any).type === 'album') {
@@ -159,7 +153,7 @@ const PageTemplate: React.FC<PageTemplateProps> = ({ apiUrl, getImageUrl = extra
 
     const handlePlayAll = () => {
         if (sortedSongs.length > 0) {
-            dispatch(playMusic(sortedSongs[0]));
+            dispatch(playFromContext({ tracks: sortedSongs, selectedTrackId: sortedSongs[0].id }));
         }
     };
 
@@ -377,6 +371,7 @@ const PageTemplate: React.FC<PageTemplateProps> = ({ apiUrl, getImageUrl = extra
                                         isSelectionMode={isSelectionMode}
                                         isSelected={selectedSongs.includes(song.id)}
                                         onSelect={handleBulkSelect}
+                                        queueTracks={sortedSongs}
                                     />
                                 ) : (
                                     <motion.div
@@ -387,7 +382,7 @@ const PageTemplate: React.FC<PageTemplateProps> = ({ apiUrl, getImageUrl = extra
                                         exit={{ opacity: 0, scale: 0.9 }}
                                         whileHover={{ y: -5 }}
                                         className="group cursor-pointer bg-white/20 dark:bg-gray-800/20 p-3 rounded-2xl border border-white/10 hover:border-primary/30 transition-all relative"
-                                        onClick={() => dispatch(playMusic(song))}
+                                        onClick={() => dispatch(playFromContext({ tracks: sortedSongs, selectedTrackId: song.id }))}
                                     >
                                         <div className="relative aspect-square mb-3 overflow-hidden rounded-xl shadow-md">
                                             <img

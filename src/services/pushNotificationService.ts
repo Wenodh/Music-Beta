@@ -58,7 +58,7 @@ class PushNotificationService {
                 const applicationServerKey = this.urlBase64ToUint8Array(vapidPublicKey);
                 subscription = await registration.pushManager.subscribe({
                     userVisibleOnly: true,
-                    applicationServerKey,
+                    applicationServerKey: applicationServerKey as unknown as BufferSource,
                 });
             }
 

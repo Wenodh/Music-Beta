@@ -607,7 +607,7 @@ export class DownloadManagerService {
                 job.retryCount = attempt;
 
                 // Permanent errors (e.g. QuotaExceededError, 404 / 403 or invalid stream URL) should fail immediately
-                if (downloadError?.message?.includes('Storage quota exceeded') || downloadError?.name === 'QuotaExceededError' || downloadError?.message?.includes('404') || downloadError?.message?.includes('403') || downloadError?.message?.includes('No valid audio URL')) {
+                if (downloadError?.message?.includes('Storage quota exceeded') || downloadError?.name === 'QuotaExceededError' || downloadError?.name === 'InsufficientStorageError' || downloadError?.message?.includes('404') || downloadError?.message?.includes('403') || downloadError?.message?.includes('No valid audio URL')) {
                     throw downloadError;
                 }
 
@@ -645,11 +645,32 @@ export class DownloadManagerService {
         }
 
         const contentLengthHeader = audioResponse.headers.get('content-length');
-        const totalBytes = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
+        const parsedContentLength = contentLengthHeader ? Number.parseInt(contentLengthHeader, 10) : 0;
+        const totalBytes = Number.isFinite(parsedContentLength) && parsedContentLength > 0 ? parsedContentLength : 0;
         job.totalBytes = totalBytes;
 
+        // Avoid buffering a large file when the browser reports insufficient remaining quota.
+        // Unknown estimates are non-blocking; IndexedDB remains the final quota authority.
+        if (totalBytes > 0 && typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+            try {
+                const storage = await navigator.storage.estimate();
+                if (typeof storage.quota === 'number' && typeof storage.usage === 'number') {
+                    const availableBytes = Math.max(0, storage.quota - storage.usage);
+                    const safetyReserve = Math.min(10 * 1024 * 1024, Math.max(1024 * 1024, Math.ceil(totalBytes * 0.05)));
+                    if (availableBytes < totalBytes + safetyReserve) {
+                        const storageError = new Error('Not enough device storage for this download. Free up space and try again.');
+                        storageError.name = 'InsufficientStorageError';
+                        throw storageError;
+                    }
+                }
+            } catch (error) {
+                if (error instanceof Error && error.message.includes('Not enough device storage')) throw error;
+                // Storage estimates are advisory and may be unavailable on some browsers.
+            }
+        }
+
         const reader = audioResponse.body?.getReader();
-        const chunks: Uint8Array[] = [];
+        const chunks: BlobPart[] = [];
         let loadedBytes = 0;
 
         if (reader) {
@@ -658,7 +679,7 @@ export class DownloadManagerService {
                 const { done, value } = await reader.read();
                 if (done) break;
                 if (value) {
-                    chunks.push(value);
+                    chunks.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer);
                     loadedBytes += value.length;
                     job.loadedBytes = loadedBytes;
                     if (totalBytes > 0) {
@@ -672,7 +693,7 @@ export class DownloadManagerService {
             }
         } else {
             const blob = await audioResponse.blob();
-            chunks.push(new Uint8Array(await blob.arrayBuffer()));
+            chunks.push(new Uint8Array(await blob.arrayBuffer()).buffer as ArrayBuffer);
             loadedBytes = blob.size;
             job.loadedBytes = loadedBytes;
             job.totalBytes = loadedBytes;

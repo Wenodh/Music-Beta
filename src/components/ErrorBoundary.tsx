@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { reportAppError } from '../services/errorHandlingService';
 
 interface Props {
     children: ReactNode;
@@ -25,17 +26,13 @@ class ErrorBoundary extends Component<Props, State> {
     }
 
     public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-        console.error('Uncaught error:', error, errorInfo);
+        reportAppError(error, 'react-error-boundary');
+        console.error('Uncaught React component error');
         this.setState({
             errorMessage: error?.stack || error?.message || String(error),
             componentStack: errorInfo.componentStack || ''
         });
 
-        // Handle dynamic import failures (MIME type or network errors)
-        if (error.message.includes('Failed to fetch dynamically imported module') ||
-            error.message.includes('module script')) {
-            window.location.reload();
-        }
     }
 
     public render() {

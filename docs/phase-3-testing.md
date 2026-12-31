@@ -1,5 +1,9 @@
 # Vibe On — Phase 3 Verification & Testing Strategy
 
+> [!WARNING]
+> **Historical test snapshot.** The old test totals and “verified production baseline” label are not current CI evidence. Check the latest PR checks and [Engineering Roadmap](ROADMAP.md) before relying on any result.
+
+
 > **Sprint Reference**: Phase 3 Master Verification
 > **Status**: Verified Production Baseline
 

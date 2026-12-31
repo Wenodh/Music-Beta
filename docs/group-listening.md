@@ -1,5 +1,9 @@
 # Group Listening: Synchronized Playback Engine Specification 🎵⏱️
 
+> [!NOTE]
+> **Specification reference:** this document explains the feature's intended architecture or behavior. It is not proof that every described capability is shipped. Check current code and the [Engineering Roadmap](ROADMAP.md) for implementation and validation status.
+
+
 > **Document Status**: Production Architecture & Technical Specification
 > **Sprint Scope**: Sprint 4.1
 > **Target Module**: `src/hooks/useSession.ts`, `src/features/session/sessionSlice.ts`, `src/components/Player.tsx`

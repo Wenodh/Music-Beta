@@ -10,23 +10,6 @@ export interface DynamicIceConfig {
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.relay.metered.ca:80' },
-    // Open Relay Project TURN servers supporting UDP, TCP, and TLS (port 443)
-    {
-        urls: 'turn:openrelay.metered.ca:80',
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-    },
-    {
-        urls: 'turn:openrelay.metered.ca:443',
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-    },
-    {
-        urls: 'turns:openrelay.metered.ca:443?transport=tcp',
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-    },
 ];
 
 class IceServerService {
@@ -71,7 +54,7 @@ class IceServerService {
                 iceServers: servers,
                 iceTransportPolicy: this.forceRelayMode ? 'relay' : 'all',
                 fetchedAt: Date.now(),
-                ttlMs: 3600 * 1000, // 1 hour TTL default
+                ttlMs: 45 * 60 * 1000, // Refresh before the server-side one-hour credential expiry
             };
         } catch (err) {
             console.warn('[IceServerService] Falling back to default ICE servers:', err);
@@ -104,21 +87,8 @@ class IceServerService {
             // Edge function not deployed in local test/preview environment, fallback gracefully
         }
 
-        // If Metered or custom TURN public endpoint is supplied in environment
-        const customTurnApi = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TURN_CREDENTIALS_URL) as string | undefined;
-        if (customTurnApi) {
-            try {
-                const res = await fetch(customTurnApi);
-                if (res.ok) {
-                    const parsed = await res.json();
-                    if (Array.isArray(parsed)) return parsed;
-                    if (parsed && Array.isArray(parsed.iceServers)) return parsed.iceServers;
-                }
-            } catch (fetchErr) {
-                console.warn('[IceServerService] Error fetching custom TURN credentials:', fetchErr);
-            }
-        }
-
+        // No public/custom endpoint fallback: all TURN credentials must pass
+        // through the authenticated, rate-limited Supabase Edge Function.
         return DEFAULT_ICE_SERVERS;
     }
 

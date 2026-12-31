@@ -1,5 +1,9 @@
 # Phase 4 Architecture Specification: Social Music Experiences & Differentiation 🎧🌐
 
+> [!NOTE]
+> **Specification reference:** this document explains the feature's intended architecture or behavior. It is not proof that every described capability is shipped. Check current code and the [Engineering Roadmap](ROADMAP.md) for implementation and validation status.
+
+
 > **Document Status**: Production Architecture & Technical Specification
 > **Target Release**: Vibe On v1.0.3 (Capacitor Android & Web PWA)
 > **Authors**: Product Engineering & Architecture Core

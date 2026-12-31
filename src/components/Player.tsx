@@ -37,7 +37,7 @@ import { decodeHtmlEntities } from '../utils/decodeHtml';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { nativeMediaSession } from '../services/nativeMediaSessionService';
-import { nativePlaybackService } from '../services/nativePlaybackService';
+import { nativePlaybackService, isCurrentNativeTrackEvent } from '../services/nativePlaybackService';
 import { setRecommendations, setQueueOpen } from '../features/musicplayer/musicPlayerSlice';
 import { getOfflineSong } from '../utils/db';
 import Visualizer from './Visualizer';
@@ -63,6 +63,9 @@ import { classifyMediaError, recordPlaybackDiagnostic } from '../services/playba
 import { acquirePlaybackOwnership } from '../services/playbackCoordinator';
 import { recoverPlaybackAfterLifecycle } from '../services/playbackLifecycle';
 import { showToast } from '../features/ui/uiSlice';
+import { consumeListeningAttribution, endListeningSession, recordFavoriteInteraction, recordListeningPosition, setNextListeningAttribution, startListeningSession } from '../services/listeningEventStore';
+import { getLocalTasteProfile, rankRecommendationCandidates } from '../services/recommendationTasteService';
+import { downloadManager } from '../services/downloadManager';
 
 const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const dispatch = useAppDispatch();
@@ -95,9 +98,12 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     } = useAppSelector((state) => state.musicPlayer);
 
     const effectiveVolume = isMuted ? 0 : (typeof reduxVolume === 'number' && !isNaN(reduxVolume) ? reduxVolume : 0.7);
+    // Playback position updates frequently; keep the latest value without making the source-loading effect rerun.
+    const savedCurrentTimeRef = useRef(savedCurrentTime);
+    savedCurrentTimeRef.current = savedCurrentTime;
 
     const { isLyricsOpen, isPlayerExpanded, isSessionModalOpen, theme: uiTheme } = useAppSelector((state) => state.ui);
-    const { favorites } = useAppSelector((state) => state.library);
+    const { favorites, downloadedIds } = useAppSelector((state) => state.library);
     const { isCallActive, incomingCall } = useAppSelector((state) => state.friends);
     const wasPlayingBeforeCallRef = useRef<boolean>(false);
     const wasPlayingBeforeAudioFocusLossRef = useRef<boolean>(false);
@@ -133,9 +139,32 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     const isFavorite = favorites.some(s => s.id === currentSong?.id);
     const lastProcessedSongId = useRef<string | null>(null);
     const currentSongRef = useRef(currentSong);
+    const songsRef = useRef(songs);
     useEffect(() => { currentSongRef.current = currentSong; }, [currentSong]);
+    songsRef.current = songs;
     const isPlayingRef = useRef(isPlaying);
     isPlayingRef.current = isPlaying;
+    const playbackSpeedRef = useRef(playbackSpeed);
+    playbackSpeedRef.current = playbackSpeed;
+
+    // Session analytics is local and best-effort; it never participates in playback decisions.
+    const analyticsSongIdRef = useRef<string | null>(null);
+    const radioQueuedSongIdsRef = useRef<Set<string>>(new Set());
+    useEffect(() => {
+        if (!isPlaying || !currentSong) {
+            consumeListeningAttribution();
+            endListeningSession('paused');
+            analyticsSongIdRef.current = null;
+            return;
+        }
+        if (analyticsSongIdRef.current && analyticsSongIdRef.current !== currentSong.id) {
+            endListeningSession('track_changed');
+        }
+        startListeningSession(currentSong, playbackSpeedRef.current);
+        analyticsSongIdRef.current = currentSong.id;
+    }, [currentSong, isPlaying]);
+
+    useEffect(() => () => endListeningSession('interrupted'), []);
     const playbackChannelRef = useRef<BroadcastChannel | null>(null);
     const playbackTabIdRef = useRef(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const streamRecoveryRef = useRef<{ songId: string; attempts: number }>({ songId: '', attempts: 0 });
@@ -523,6 +552,16 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     }, [preferredQuality, revokeAudioBlob, revokePreloadBlob]);
 
     const playNextInQueue = useCallback((isManual = true) => {
+        if (isManual) {
+            setNextListeningAttribution('queue', 'intentional');
+            endListeningSession('skipped');
+        } else {
+            const currentIndex = songs.findIndex((song) => song.id === currentSongRef.current?.id);
+            const nextSong = currentIndex >= 0 ? songs[currentIndex + 1] : undefined;
+            if (nextSong && radioQueuedSongIdsRef.current.delete(String(nextSong.id))) {
+                setNextListeningAttribution('radio', 'autoplay');
+            }
+        }
         if (!isManual && repeatMode === 'one') {
             const activeAudio = getActiveAudio();
             activeAudio.currentTime = 0;
@@ -537,11 +576,88 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         }
 
         dispatch(nextSong({ isManual }));
-    }, [dispatch, isGaplessEnabled, isCrossfading, repeatMode, shuffle]);
+    }, [dispatch, isGaplessEnabled, isCrossfading, repeatMode, shuffle, songs]);
 
     const prevSong = useCallback(() => {
         dispatch(prevSongAction());
     }, [dispatch]);
+
+    // Media3 owns Android's queue so automatic transitions continue while the
+    // WebView is suspended by the OS.
+    const nativeQueueSignatureRef = useRef('');
+    const buildNativeQueue = useCallback(() => {
+        const queueSongs = currentSong && !songs.some((song) => song.id === currentSong.id) ? [currentSong, ...songs] : songs;
+        return queueSongs.map((song) => {
+            const resolve = (value: Song['music'] | Song['downloadUrl']): string => {
+                if (typeof value === 'string') return value.trim();
+                if (!Array.isArray(value)) return '';
+                return (value.find((item) => item?.quality === preferredQuality && item.url?.trim())
+                    || value.find((item) => item?.url?.trim()))?.url?.trim() || '';
+            };
+            const uri = resolve(song.music) || resolve(song.downloadUrl);
+            const artworkUri = typeof song.image === 'string' ? song.image : song.image?.[song.image.length - 1]?.url;
+            return uri ? { uri, mediaId: song.id, title: song.name || 'Vibe On', artist: song.primaryArtists || '', artworkUri } : null;
+        }).filter((item): item is NonNullable<typeof item> => Boolean(item));
+    }, [currentSong, songs, preferredQuality]);
+
+    useEffect(() => {
+        if (!nativePlaybackService.isAvailable || !currentSong) return;
+        const items = buildNativeQueue();
+        if (!items.some((item) => item.mediaId === currentSong.id)) return;
+        const signature = JSON.stringify({ ids: items.map((item) => item.mediaId), repeatMode, shuffle, currentId: currentSong.id });
+        if (signature === nativeQueueSignatureRef.current) return;
+        let cancelled = false;
+        void (async () => {
+            const state = await nativePlaybackService.getPlaybackState();
+            if (cancelled || !state || state.mediaId !== currentSong.id) return;
+            await nativePlaybackService.setQueue({ items, repeatMode, shuffle });
+            if (!cancelled) nativeQueueSignatureRef.current = signature;
+        })().catch((error) => console.warn('[Player] Could not synchronize Android queue:', error));
+        return () => { cancelled = true; };
+    }, [buildNativeQueue, currentSong?.id, repeatMode, shuffle]);
+
+    useEffect(() => {
+        if (!nativePlaybackService.isAvailable) return;
+        let disposed = false;
+        let listener: { remove: () => Promise<void> } | null = null;
+        nativePlaybackService.addMediaItemTransitionListener(({ mediaId }) => {
+            if (disposed || !mediaId || mediaId === currentSongRef.current?.id) return;
+            const next = songs.find((song) => song.id === mediaId);
+            if (next) {
+                const nativeItem = buildNativeQueue().find((item) => item.mediaId === mediaId);
+                if (nativeItem) lastNativeSourceRef.current = { songId: mediaId, url: nativeItem.uri };
+                console.info('[PlaybackTrace] Native Media3 queue advanced', { from: currentSongRef.current?.id, to: mediaId });
+                dispatch(playMusic({ ...next, forcePlay: true }));
+            }
+        }).then((handle) => {
+            if (!handle) return;
+            if (disposed) void handle.remove();
+            else listener = handle;
+        }).catch((error) => console.warn('[Player] Native queue transition listener unavailable:', error));
+        return () => { disposed = true; if (listener) void listener.remove(); };
+    }, [buildNativeQueue, dispatch, songs]);
+
+    // Android notification actions are routed through the same Redux queue logic as in-app controls.
+    useEffect(() => {
+        if (!nativePlaybackService.isAvailable) return;
+        let disposed = false;
+        let listener: { remove: () => Promise<void> } | null = null;
+        nativePlaybackService.addNextTrackListener(() => {
+            if (disposed) return;
+            console.info('[PlaybackTrace] Next track requested from Android media notification', {
+                currentSongId: currentSongRef.current?.id,
+            });
+            playNextInQueue(true);
+        }).then((handle) => {
+            if (!handle) return;
+            if (disposed) void handle.remove();
+            else listener = handle;
+        }).catch((error) => console.warn('[Player] Android notification next action unavailable:', error));
+        return () => {
+            disposed = true;
+            if (listener) void listener.remove();
+        };
+    }, [playNextInQueue]);
 
     // Handle Metadata, Recommendations & Theme
     useEffect(() => {
@@ -588,29 +704,32 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             const isCacheValid = cached && (Date.now() - cached.timestamp < oneHour);
 
             const handleLoadedRecommendations = (songsList: Song[]) => {
-                // Ignore a late response from a track that is no longer selected;
-                // otherwise its radio suggestions could be appended to the new queue.
-                if (currentSongRef.current?.id !== currentSong.id) return;
-                dispatch(setRecommendations({ songId: currentSong.id, recommendations: songsList }));
+                // Ignore late responses and rank only after local listening evidence is available.
+                const applyProfile = (profile: Awaited<ReturnType<typeof getLocalTasteProfile>> | null) => {
+                    if (currentSongRef.current?.id !== currentSong.id) return;
+                    const rankedSongs = rankRecommendationCandidates(songsList, profile);
+                    dispatch(setRecommendations({ songId: currentSong.id, recommendations: rankedSongs }));
 
-                // Song Radio infinite auto-replenishment:
-                // If Song Radio is enabled and 1 or fewer songs remain in the queue,
-                // automatically enqueue up to 5 unplayed recommendations.
-                if (isSongRadioEnabled && songsList.length > 0) {
-                    const currentIndex = songs.findIndex((s) => s.id === currentSong.id);
-                    const remainingInQueue = currentIndex === -1 ? 0 : songs.length - 1 - currentIndex;
-
-                    if (remainingInQueue <= 1) {
-                        const existingIds = new Set(songs.map((s) => s.id));
-                        const kindredSongs = songsList
-                            .filter((s) => !existingIds.has(s.id))
-                            .slice(0, 5);
-
-                        kindredSongs.forEach((song) => {
-                            dispatch(addToQueue(song));
-                        });
+                    // Song Radio replenishment remains automatic, but its queued tracks
+                    // now carry explicit radio/autoplay attribution when actually played.
+                    if (isSongRadioEnabled && rankedSongs.length > 0) {
+                        const currentSongs = songsRef.current;
+                        const currentIndex = currentSongs.findIndex((s) => s.id === currentSong.id);
+                        const remainingInQueue = currentIndex === -1 ? 0 : currentSongs.length - 1 - currentIndex;
+                        if (remainingInQueue <= 1) {
+                            const existingIds = new Set(currentSongs.map((s) => s.id));
+                            const kindredSongs = rankedSongs
+                                .filter((song) => !existingIds.has(song.id))
+                                .slice(0, 5);
+                            kindredSongs.forEach((song) => {
+                                radioQueuedSongIdsRef.current.add(String(song.id));
+                                dispatch(addToQueue(song));
+                            });
+                        }
                     }
-                }
+                };
+
+                void getLocalTasteProfile().then(applyProfile).catch(() => applyProfile(null));
             };
 
             if (isCacheValid) {
@@ -669,7 +788,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 },
             });
         }
-    }, [currentSong, dispatch, imageUrl, prevSong, playNextInQueue, recommendationsCache, uiTheme.accentColor]);
+    }, [currentSong, dispatch, imageUrl, prevSong, playNextInQueue, recommendationsCache, uiTheme.accentColor, songs, isSongRadioEnabled]);
 
     // Reflect lock-screen/headset/system playback changes back into Redux so the
     // React controls remain consistent with the native ExoPlayer session.
@@ -684,26 +803,56 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 else listeners.push(handle);
             }).catch((error) => console.warn('[Player] Media3 listener unavailable:', error));
         };
-        register(nativePlaybackService.addPlaybackIntentListener(({ playWhenReady, audioFocusLoss }) => {
-            if (!playWhenReady && audioFocusLoss && isPlayingRef.current) {
-                wasPlayingBeforeAudioFocusLossRef.current = true;
+        register(nativePlaybackService.addPlaybackIntentListener(({ mediaId, playWhenReady, audioFocusLoss, changeReason, changeReasonName }) => {
+            if (disposed || !isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
+            // Ignore acknowledgements of app-issued commands. A differing native
+            // intent (for example, a notification/headset action) still flows to Redux.
+            if (nativePlaybackService.isExpectedPlaybackIntent(playWhenReady)) return;
+
+            console.info('[PlaybackTrace] Media3 playback intent changed', {
+                songId: currentSongRef.current?.id,
+                playWhenReady,
+                audioFocusLoss,
+                changeReason,
+                changeReasonName,
+            });
+
+            // Media3 can report isPlaying=false while a new item is buffering.
+            // playWhenReady is the user's/system's playback intent and remains true
+            // during that transition, so only this signal may pause Redux playback.
+            if (!playWhenReady) {
+                if (audioFocusLoss && isPlayingRef.current) {
+                    wasPlayingBeforeAudioFocusLossRef.current = true;
+                }
+                if (isPlayingRef.current) {
+                    dispatchPauseWithTrace(audioFocusLoss
+                        ? 'Media3 audio focus lost'
+                        : 'Media3 playback intent paused');
+                }
+                return;
             }
-        }));
-        register(nativePlaybackService.addPlaybackChangedListener(({ isPlaying: nativeIsPlaying }) => {
-            if (disposed || nativeIsPlaying === isPlayingRef.current) return;
-            if (nativeIsPlaying && wasPlayingBeforeAudioFocusLossRef.current) {
+
+            if (wasPlayingBeforeAudioFocusLossRef.current) {
                 wasPlayingBeforeAudioFocusLossRef.current = false;
                 if (isCallActive || incomingCall) {
                     wasPlayingBeforeCallRef.current = true;
-                } else if (currentSongRef.current) {
+                } else if (currentSongRef.current && !isPlayingRef.current) {
                     dispatch(playMusic({ ...currentSongRef.current, forcePlay: true }));
                 }
                 return;
             }
-            if (nativeIsPlaying && currentSongRef.current) {
+
+            if (currentSongRef.current && !isPlayingRef.current) {
                 dispatch(playMusic({ ...currentSongRef.current, forcePlay: true }));
-            } else {
-                dispatchPauseWithTrace('Player pauseMusic dispatch site');
+            }
+        }));
+        register(nativePlaybackService.addPlaybackChangedListener(({ mediaId, isPlaying: nativeIsPlaying }) => {
+            if (disposed || !isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
+            // isPlaying is an actual-rendering signal, not a pause command. It is
+            // false during BUFFERING/READY transitions even when playWhenReady=true.
+            // Use it only to reconcile a positive start; never pause Redux from it.
+            if (!disposed && nativeIsPlaying && !isPlayingRef.current && currentSongRef.current) {
+                dispatch(playMusic({ ...currentSongRef.current, forcePlay: true }));
             }
         }));
         return () => {
@@ -869,6 +1018,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
     // Restore Saved Playback Position on initial mount
     const isInitialPositionRestoredRef = useRef(false);
     const restoredSongIdRef = useRef<string | null>(null);
+    // Null on a fresh WebView mount: lets us adopt an already-running Media3 item.
+    // Within the same mount, a changed URL (e.g. quality switch) still reloads it.
+    const lastNativeSourceRef = useRef<{ songId: string; url: string } | null>(null);
 
     // Monotonically increasing generation counters to guard against out-of-order promise resolutions
     const activePlaybackRequestIdRef = useRef<number>(0);
@@ -935,26 +1087,65 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     dispatchPauseWithTrace('Player pauseMusic dispatch site');
                     return;
                 }
-                nativePlaybackService.setMediaItem({
-                    uri: songUrl,
-                    mediaId: targetSongId || songUrl,
-                    title: targetSong?.name || 'Vibe On',
-                    artist: targetSong?.primaryArtists || '',
-                    artworkUri: typeof targetSong?.image === 'string' ? targetSong.image : undefined,
-                }).then(async () => {
+
+                void (async () => {
+                    // The MediaSession service survives Activity/WebView recreation.
+                    // Replacing its current item on remount resets ExoPlayer to 0,
+                    // even when it is already playing the exact same track.
+                    const nativeState = await nativePlaybackService.getPlaybackState();
                     if (currentSongRef.current?.id !== targetSongId) return;
+
+                    const sameNativeTrack = nativeState?.mediaId === targetSongId &&
+                        (nativeState.playbackState === 2 || nativeState.playbackState === 3);
+                    const canReuseNativeTrack = !lastNativeSourceRef.current ||
+                        (lastNativeSourceRef.current.songId === targetSongId &&
+                            lastNativeSourceRef.current.url === songUrl);
+
+                    if (sameNativeTrack && canReuseNativeTrack) {
+                        const position = Math.max(0, nativeState.positionMs / 1000);
+                        savePlaybackCheckpoint(targetSongId, position);
+                        dispatch(setCurrentTime(position));
+                        isInitialPositionRestoredRef.current = true;
+                        restoredSongIdRef.current = targetSongId || null;
+                        lastNativeSourceRef.current = { songId: targetSongId || '', url: songUrl };
+                        console.info('[PlaybackTrace] Reusing existing Media3 item after WebView mount', {
+                            songId: targetSongId,
+                            position,
+                            isPlaying: nativeState.isPlaying,
+                        });
+                        await nativePlaybackService.syncPlaybackIntent(isPlayingRef.current);
+                        return;
+                    }
+
+                    await nativePlaybackService.setMediaItem({
+                        uri: songUrl,
+                        mediaId: targetSongId || songUrl,
+                        title: targetSong?.name || 'Vibe On',
+                        artist: targetSong?.primaryArtists || '',
+                        artworkUri: typeof targetSong?.image === 'string' ? targetSong.image : undefined,
+                    });
+                    if (currentSongRef.current?.id !== targetSongId) return;
+                    const nativeItems = buildNativeQueue();
+                    if (nativeItems.some((item) => item.mediaId === targetSongId)) {
+                        await nativePlaybackService.setQueue({ items: nativeItems, repeatMode, shuffle });
+                        nativeQueueSignatureRef.current = JSON.stringify({
+                            ids: nativeItems.map((item) => item.mediaId), repeatMode, shuffle, currentId: targetSongId,
+                        });
+                    }
+                    lastNativeSourceRef.current = { songId: targetSongId || '', url: songUrl };
                     const pendingRecovery = pendingStreamRecoveryRef.current;
                     const resumeAt = pendingRecovery?.songId === targetSongId
                         ? pendingRecovery.position
-                        : (!isInitialPositionRestoredRef.current ? savedCurrentTime : 0);
+                        : (!isInitialPositionRestoredRef.current ? savedCurrentTimeRef.current : 0);
                     if (resumeAt > 0) {
                         await nativePlaybackService.seekTo(resumeAt);
                         isInitialPositionRestoredRef.current = true;
                         restoredSongIdRef.current = targetSongId || null;
                         if (pendingRecovery?.songId === targetSongId) pendingStreamRecoveryRef.current = null;
                     }
-                    return isPlayingRef.current ? nativePlaybackService.play() : nativePlaybackService.pause();
-                }).catch((error) => {
+                    if (currentSongRef.current?.id !== targetSongId) return;
+                    return nativePlaybackService.syncPlaybackIntent(isPlayingRef.current);
+                })().catch((error) => {
                     console.warn('[Player] Media3 could not load the selected track:', error);
                     dispatchPauseWithTrace('Player pauseMusic dispatch site');
                 });
@@ -1056,7 +1247,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             console.warn('[Player] Could not resolve the current audio source:', error);
             dispatchPauseWithTrace('Player pauseMusic dispatch site');
         });
-    }, [currentSong?.id, currentSong?.music, currentSong?.downloadUrl, preferredQuality, activeBuffer, getSongUrl, prepareAudioForSource, revokeAudioBlob, savedCurrentTime, dispatch]);
+    }, [currentSong?.id, currentSong?.music, currentSong?.downloadUrl, preferredQuality, activeBuffer, getSongUrl, prepareAudioForSource, revokeAudioBlob, dispatch, buildNativeQueue, repeatMode, shuffle]);
 
     // Recover an expired or failed online stream using fresh provider song details.
     useEffect(() => {
@@ -1134,7 +1325,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
     useEffect(() => {
         if (nativePlaybackService.isAvailable) {
-            (isPlaying ? nativePlaybackService.play() : nativePlaybackService.pause())
+            nativePlaybackService.syncPlaybackIntent(isPlaying)
                 .catch((error) => console.warn('[Player] Media3 playback state update failed:', error));
             return;
         }
@@ -1172,6 +1363,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 nativeDurationRef.current = duration;
                 nativePositionRef.current = position;
                 publishPlaybackPosition({ songId: state.mediaId, position, duration, playbackRate: playbackSpeed }, false);
+                recordListeningPosition(position, duration, playbackSpeed, 5);
             } catch (error) {
                 console.warn('[Player] Could not read Media3 playback position:', error);
             } finally {
@@ -1181,24 +1373,34 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         void syncPosition();
         const timer = window.setInterval(() => { void syncPosition(); }, 500);
         let endedHandle: { remove: () => Promise<void> } | null = null;
-        nativePlaybackService.addEndedListener(() => {
+        nativePlaybackService.addEndedListener(({ mediaId }) => {
+            // A delayed STATE_ENDED callback from the previous item must not
+            // advance or pause the newly selected Redux track.
+            if (!isCurrentNativeTrackEvent(mediaId, currentSongRef.current?.id)) return;
+            endListeningSession('completed');
             if (sleepTimerMode === 'endOfTrack') {
                 dispatchPauseWithTrace('Player pauseMusic dispatch site');
                 dispatch(setSleepTimer(null));
             } else if (repeatMode === 'one') {
                 void nativePlaybackService.seekTo(0).then(() => nativePlaybackService.play());
+                if (currentSongRef.current) startListeningSession(currentSongRef.current, playbackSpeedRef.current);
             } else {
                 const index = songs.findIndex((song) => song.id === currentSongRef.current?.id);
                 const isLastSong = index === songs.length - 1;
                 if (isLastSong && repeatMode === 'none') {
                     if (isSongRadioEnabled && recommendations.length > 0) {
                         const randomSong = recommendations[Math.floor(Math.random() * Math.min(5, recommendations.length))];
+                        setNextListeningAttribution('radio', 'autoplay');
                         dispatch(playMusic(randomSong));
                     } else {
                         dispatchPauseWithTrace('Player pauseMusic dispatch site');
                     }
                 } else {
                     // Do not use the Web Audio gapless guard on the Media3 backend.
+                    const nextQueuedSong = songs[index + 1];
+                    if (nextQueuedSong && radioQueuedSongIdsRef.current.delete(String(nextQueuedSong.id))) {
+                        setNextListeningAttribution('radio', 'autoplay');
+                    }
                     dispatch(nextSong({ isManual: false }));
                 }
             }
@@ -1268,7 +1470,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             if (nativePlaybackService.isAvailable) {
                 void nativePlaybackService.getPlaybackState().then((state) => {
                     if (state && state.mediaId === currentSongRef.current?.id) {
-                        savePlaybackCheckpoint(state.mediaId, state.positionMs / 1000);
+                        const position = state.positionMs / 1000;
+                        savePlaybackCheckpoint(state.mediaId, position);
+                        recordListeningPosition(position, state.durationMs / 1000, playbackSpeedRef.current, 20);
                     }
                 }).catch(() => undefined);
                 return;
@@ -1325,6 +1529,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                 duration,
                 playbackRate: activeAudio.playbackRate || 1,
             });
+            recordListeningPosition(currentTime, duration, activeAudio.playbackRate || 1);
 
             // Keep browser/OS seek controls current without flooding the
             // Capacitor bridge or Media Session API with every timeupdate event.
@@ -1444,6 +1649,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
         const handleSongEnd = () => {
             if (!isCrossfading) {
+                endListeningSession('completed');
                 if (sleepTimerMode === 'endOfTrack') {
                     dispatchPauseWithTrace('Player pauseMusic dispatch site');
                     dispatch(setSleepTimer(null));
@@ -1454,6 +1660,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     const activeAudio = getActiveAudio();
                     activeAudio.currentTime = 0;
                     activeAudio.play().catch(e => console.warn("Playback failed", e));
+                    if (currentSong) startListeningSession(currentSong, playbackSpeedRef.current);
                 } else {
                     const index = songs.findIndex((song) => song.id === currentSong?.id);
                     const isLastSong = index === songs.length - 1;
@@ -1461,7 +1668,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                     if (isLastSong && repeatMode === 'none') {
                         if (isSongRadioEnabled && recommendations.length > 0) {
                             const randomSong = recommendations[Math.floor(Math.random() * Math.min(5, recommendations.length))];
-                            dispatch(playMusic(randomSong));
+                            setNextListeningAttribution('radio', 'autoplay');
+                        dispatch(playMusic(randomSong));
                         } else {
                             // End of queue: stop playback gracefully
                             dispatchPauseWithTrace('Player pauseMusic dispatch site');
@@ -1582,6 +1790,12 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         dispatch(playMusic(currentSong));
     };
 
+    const handleToggleFavorite = () => {
+        if (!currentSong) return;
+        if (!isFavorite) recordFavoriteInteraction(currentSong);
+        dispatch(toggleFavoriteCloud(currentSong) as any);
+    };
+
     const handleDoubleTap = (side: 'left' | 'right') => {
         const activeAudio = getActiveAudio();
         const seekAmount = side === 'left' ? -10 : 10;
@@ -1594,22 +1808,32 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
         setTimeout(() => setSeekAnimation(null), 500);
     };
 
-    const handleDownloadSong = async (url: string) => {
-        if (!url) return;
+    const handleDownloadCurrentSong = async () => {
+        if (!currentSong) return;
+
+        if (downloadedIds.includes(currentSong.id)) {
+            dispatch(showToast({ message: `"${currentSong.name}" is already downloaded` }));
+            setIsMoreMenuOpen(false);
+            return;
+        }
+
+        const existingJob = downloadManager.getJob(currentSong.id);
+        if (existingJob && ['waiting', 'downloading', 'paused'].includes(existingJob.status)) {
+            dispatch(showToast({ message: `"${currentSong.name}" is already in the download queue` }));
+            setIsMoreMenuOpen(false);
+            return;
+        }
+
         setIsDownloading(true);
         try {
-            const res = await fetch(url);
-            const blob = await res.blob();
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = `${currentSong?.name}.mp3`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            const added = await downloadManager.enqueueSong(currentSong, preferredQuality);
+            dispatch(showToast({ message: added ? `Added "${currentSong.name}" to offline downloads` : `"${currentSong.name}" is already downloaded or queued` }));
         } catch (error) {
-            console.warn('Error downloading the song', error);
+            console.warn('Unable to queue current song for offline download', error);
+            dispatch(showToast({ message: 'Could not add this song to offline downloads' }));
         } finally {
             setIsDownloading(false);
+            setIsMoreMenuOpen(false);
         }
     };
 
@@ -1767,7 +1991,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                         whileTap={{ scale: 0.8 }}
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            dispatch(toggleFavoriteCloud(currentSong!) as any);
+                                            handleToggleFavorite();
                                         }}
                                     >
                                         {isFavorite ? (
@@ -1915,6 +2139,9 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
                             {/* Desktop Visualizer Selector */}
                             <div className="hidden xl:flex items-center bg-gray-100 dark:bg-gray-800 rounded-full p-1 gap-1">
+                                <button onClick={(e) => { e.stopPropagation(); dispatch(setVisualizerStyle('none')); }} className={`p-1.5 rounded-full transition-all ${visualizerStyle === 'none' ? 'bg-primary text-white shadow-sm' : 'text-gray-500 hover:text-primary'}`} title="Visualizer Off">
+                                    <MdOutlineCloseFullscreen size={18} />
+                                </button>
                                 <button
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -2070,7 +2297,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
 
                                             <div className="xl:hidden border-t border-gray-100 dark:border-gray-700 my-1 pt-1">
                                                 <p className="px-4 py-1 text-[10px] font-bold text-gray-400 uppercase">Visualizer Mode</p>
-                                                <div className="flex px-4 py-2 gap-4">
+                                                <div className="grid grid-cols-3 px-4 py-2 gap-2">
+                                                    <button onClick={() => { dispatch(setVisualizerStyle('none')); setIsMoreMenuOpen(false); }} className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-colors ${visualizerStyle === 'none' ? 'bg-primary/10 text-primary' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}`}><MdOutlineCloseFullscreen size={20} /><span className="text-[10px] font-bold uppercase">None</span></button>
                                                     <button
                                                         onClick={() => {
                                                             dispatch(setVisualizerStyle('bars'));
@@ -2166,12 +2394,7 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
                                                 </div>
                                             ) : (
                                                 <button
-                                                    onClick={async () => {
-                                                        // For simple browser download, we can use the resolved URL
-                                                        const songUrl = await getSongUrl(currentSong);
-                                                        handleDownloadSong(songUrl || '');
-                                                        setIsMoreMenuOpen(false);
-                                                    }}
+                                                    onClick={handleDownloadCurrentSong}
                                                     className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                                                 >
                                                     <LuHardDriveDownload size={20} /> Download Song
@@ -2248,6 +2471,8 @@ const Player = ({ onShowMiniPlayer }: { onShowMiniPlayer?: () => void }) => {
             onVolumePreview={handleVolumePreview}
             onVolumeCommit={handleVolumeCommit}
             onOpenSession={() => dispatch(setSessionModalOpen(true))}
+            onDownloadCurrentSong={handleDownloadCurrentSong}
+            isDownloading={isDownloading}
         />
 
         <SessionModal

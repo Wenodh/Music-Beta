@@ -1,13 +1,15 @@
 import React, { useRef } from 'react';
 import { MdOutlineArrowBackIos, MdOutlineArrowForwardIos } from 'react-icons/md';
 import AlbumItem from './AlbumItem';
+import type { ListeningSource } from '../services/listeningEventStore';
 
 interface SliderProps {
     data: any[];
     title: string;
+    source?: ListeningSource;
 }
 
-const Slider: React.FC<SliderProps> = ({ data, title }) => {
+const Slider: React.FC<SliderProps> = ({ data, title, source = 'home' }) => {
     const scrollRef = useRef<HTMLDivElement>(null);
 
     const scroll = (direction: 'left' | 'right') => {
@@ -45,6 +47,7 @@ const Slider: React.FC<SliderProps> = ({ data, title }) => {
                             artists={item.primaryArtists || item.artist || item.subtitle || ''}
                             type={item.type}
                             data={item}
+                            source={source}
                         />
                     ))}
                 </div>

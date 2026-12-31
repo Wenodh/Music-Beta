@@ -1,8 +1,47 @@
-# Vibe On — Canonical Developer Guide 🛠️
+# 🛠️ Vibe On — Canonical Developer Guide
 
 Welcome to the **Vibe On** Canonical Developer Guide. This document serves as the single, comprehensive technical reference for working with the Vibe On project. It details local development setups, the directory structure, the technical architecture, and guides on workflows, optimizations, and troubleshooting.
 
 ---
+
+## 🧭 Current implementation status (December 2026)
+
+Use [the engineering roadmap](ROADMAP.md) as the source of truth for active work and validation. This guide is the canonical developer reference; historical audit documents are not live status reports.
+
+### Expanded player theming
+
+The full-screen mobile player reads `state.ui.theme` and follows the app's explicit `darkMode` setting. Light mode uses a light gradient surface, dark readable secondary text, translucent light controls and a low-contrast progress/volume track while preserving album artwork and the visualizer. Dark mode retains the immersive dark surface. OLED mode always stays dark. The More, Lyrics, Queue, Volume and Track Info overlays use the same theme contract. Do not infer the player theme from `prefers-color-scheme` or the device setting; the app's Redux theme is authoritative.
+
+### Runtime boundaries
+
+| Concern | Current behavior | Important limitation |
+|---|---|---|
+| Web playback | HTML media + Web Audio path | Browser autoplay and background policies still apply |
+| Android playback | Capacitor plugin → AndroidX Media3 queue when available | Native equalizer, software boost, visualizer and gapless/crossfade parity remain outstanding |
+| Offline media | IndexedDB-backed downloads with quota preflight where supported | Browser quota estimates are advisory; final writes can still fail |
+| E2EE | Non-extractable local private key and verified peer fingerprints | A changed peer key must be verified out-of-band before trust is restored |
+| Calling | Supabase signaling plus WebRTC ICE configuration | TURN relay requires configured credentials; STUN-only is not reliable across every NAT |
+| Diagnostics | Sanitized and bounded local diagnostic history | Sanitization reduces accidental exposure; it does not make client logs a secure secret store |
+| Push | Fail-closed placeholder until delivery is implemented | Do not report a push as delivered when no provider transport ran |
+
+### Runtime topology
+
+```mermaid
+flowchart TB
+  UI[React UI] --> STORE[Redux Toolkit]
+  UI --> SERVICES[Domain services]
+  SERVICES --> MUSIC[Music API provider]
+  SERVICES --> DB[IndexedDB / local storage]
+  SERVICES --> SB[Supabase Auth / Postgres / Realtime]
+  SERVICES --> WEBRTC[WebRTC + ICE service]
+  SERVICES --> NATIVE[Capacitor native bridge]
+  NATIVE --> MEDIA3[Android Media3 service]
+  SERVICES --> LOGS[Sanitized diagnostics]
+```
+
+### Search state and clearing
+
+Search UI state is shared through the `musicPlayer` Redux slice. Use `clearSearchState()` whenever a user dismisses or clears a search: it resets results, query, loading and error together. The navbar input mirrors the shared query and cancels its debounce/in-flight request when another screen clears it. Avoid clearing only `searchedSongs` because a stale `searchError` or query can keep the search overlay visible across routes.
 
 ## 🏗️ Technical Architecture Overview
 
@@ -12,7 +51,7 @@ Vibe On is a high-performance, hybrid single-page application built on a modern 
        ┌────────────────────────────────────────────────────────┐
        │                       UI Layer                         │
        │  Modern Glassmorphism / Cyber Themes / Plus Jakarta    │
-       │     React 18 / Tailwind CSS / Framer Motion Pages      │
+       │     React 19 / TypeScript / Tailwind CSS / Framer Motion Pages      │
        └───────────────┬────────────────────────┬───────────────┘
                        │                        │
                        ▼                        ▼
@@ -45,7 +84,7 @@ To assist developers, we separate features currently implemented in the codebase
 * **Planned (Future)**: Migration to a standalone `PlaybackManager` singleton orchestrating multiple independent local audio engine abstractions (`NativeAudioEngine`, `HLSAudioEngine`) and remote casting platforms (`RemotePlaybackEngine`).
 
 #### 2. Provider System (Actual: JioSaavn Service Integration)
-* **Implemented (Current)**: Integrates a resilient provider chain: primary `https://jiosaavn-api-cyan-theta.vercel.app`, then secondary `https://elitejiosaavn-api.vercel.app`. `musicApiService.ts` owns retries, circuit breakers, request deduplication, stale-while-revalidate, and bounded IndexedDB caching. The constants URL points to the primary provider; service-backed consumers strip the origin and let the provider chain select the actual host. Lyrics use LRCLIB as an independent source and route their JioSaavn fallback through `musicApiService.fetchWithFallback()`.
+* **Implemented (Current)**: Integrates a two-host resilient provider chain: primary `https://jiosaavn-api-cyan-theta.vercel.app`, then secondary `https://elitejiosaavn-api.vercel.app`. `musicApiService.ts` owns per-provider retries/circuit breakers, request deduplication, stale-while-revalidate, and bounded IndexedDB caching. The constants URL points to the primary provider; service-backed consumers strip the origin and let the provider chain select the actual host. Lyrics use LRCLIB as an independent source and route their JioSaavn fallback through `musicApiService.fetchWithFallback()`.
 * **Planned (Future)**: A modular `AudioSDK` exposing unified contracts for plug-and-play providers (e.g. `LibriVoxProvider`, `RadioBrowserProvider`, `PodcastIndexProvider`) orchestrated by a centralized `ProviderRegistry`.
 
 #### 3. Storage & Downloads (Actual: IndexedDB helpers)
@@ -73,15 +112,30 @@ To assist developers, we separate features currently implemented in the codebase
 * **Java Development Kit (JDK)**: JDK 21 (required for Capacitor Android builds).
 * **Android Studio**: Installed with SDK platforms and virtual emulators (for Android development).
 
+### TypeScript & Quality Checks
+- Run `npm run typecheck` to type-check application source files with the repository TypeScript project configuration. This is separate from Vite's production build, which transpiles TypeScript but does not perform full type checking.
+- Run `npm run lint` for ESLint checks, `npm test` for unit and integration coverage, and `npm run build` for production assets. GitHub Actions runs these quality gates on pull requests.
+
+### Runtime Error Handling & API Contracts
+- `musicApiService` validates known music response envelopes and entity/collection shapes before caching; malformed provider payloads are rejected so error pages are not cached as successful content.
+- `errorHandlingService` normalizes cancellation, network, rate-limit, client, and server failures and reports safe metadata without logging raw request/response bodies.
+- Lazy chunk recovery is limited to one reload per minute; repeated chunk failures surface through the React error boundary instead of causing an infinite reload loop.
+- Redux serializability checks remain enabled; only Redux Persist lifecycle actions are excluded.
+
 ### Calling Reliability Checks
 - Run `npm test` for unit and integration coverage.
 - Run `npm run test:e2e` for desktop Chromium and mobile Chromium-emulation WebRTC negotiation, stats, and ICE-restart coverage.
 - Run the Android build workflow to compile the Capacitor foreground-call service and notification action bridge; validate lock-screen behavior on a physical Android device or emulator before release.
 
+### Android build reference
+- Current Android release candidate: **1.0.8 (versionCode 12)**. Gradle and the About screen read `version` and `androidVersionCode` from root `package.json`; update both fields together for every Play submission.
+- Follow the [Android Build Guide](../android/BUILD_INSTRUCTIONS.md) for the checked-in Gradle wrapper, JDK 21, SDK 36, debug APK and signed release bundle commands. PR/main builds produce debug APKs; version tags (`vX.Y.Z`) produce signed release APK/AAB artifacts when the required GitHub Actions signing secrets are configured.
+- The Android app currently targets SDK 36 with min SDK 24. A successful build is not a substitute for the physical-device scenarios in the [Android Media Test Matrix](ANDROID_MEDIA_TEST_MATRIX.md).
+
 ### Setup Steps
 1. **Clone and Install Dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 2. **Setup Environment Variables**:
    Create a `.env` file in the root repository folder:
@@ -263,7 +317,7 @@ To maintain extreme stability and avoid regressions, always run the following pr
 
 ### Type Checking
 ```bash
-npx tsc --noEmit
+npm run typecheck
 ```
 
 ### Code Style Linting
@@ -399,3 +453,115 @@ Vibe On Phase 2 establishes a complete social music experience across profiles, 
 * `uploadSettings` and `fetchSettings` now reject their async thunks when Supabase operations fail. Callers must inspect the thunk result or use `.unwrap()` when a dependent operation must wait for success; do not treat a rejected sync as successful.
 * The `send-push-notification` Supabase Edge Function is intentionally fail-closed and returns HTTP `501 not_implemented` until authenticated sender/recipient authorization, subscription lookup, actual Web Push delivery, and idempotency are implemented. It must not report a notification as delivered when no transport has run. In-app notifications remain the fallback.
 * Download attempts have a bounded 120-second timeout. Timed-out attempts enter the existing bounded retry policy; user cancellation remains distinct from a timeout.
+
+
+## Phase 4 — Runtime observability and storage resilience
+- Diagnostic entries are recursively sanitized before persistence, including nested credential and personal-identifier fields, JWTs, bearer values, and sensitive URL query parameters.
+- Diagnostic history is bounded to 500 entries, seven days, and approximately 250 KB to reduce localStorage pressure. Errors remain available for support; verbose/playback traces remain user-controlled.
+- Downloads consult the browser storage estimate when a response provides a content length and fail early with an actionable message when remaining quota is insufficient. This preflight failure is permanent for that attempt and is not retried; browsers without estimates continue with IndexedDB quota enforcement.
+- Push delivery remains unavailable until VAPID/FCM credentials, authenticated subscription storage, and provider delivery are configured; the API must not report false delivery success.
+
+## 🎧 Recommendations & Home Discovery
+
+The current Home discovery UI is implemented in `src/components/HomeRecommendationSections.tsx` and mounted by `MainSection.tsx`. It reuses the existing feed requests and `Slider` component; it does not add a new route or recommendation backend.
+
+### Current implementation
+
+* **Daily Mix** (`DailyMix.tsx`): requests suggestions for up to three recent tracks, deduplicates provider IDs, filters the latest 20 recently played tracks and ranks candidates by the number of seed responses that contain them. Ties retain provider order; the old random shuffle has been removed.
+* **Discover Weekly**: presents the latest-song feed, falling back to trending songs, excluding tracks in recent history.
+* **Because You Like**: matches primary artist names from recent history against the existing latest and trending feeds. This is a conservative metadata heuristic, not audio similarity.
+* **Your Vibe Right Now**: reuses existing Chill, Meditation and Workout playlist feeds, falling back to the top-playlists feed when mood feeds are disabled or empty.
+* **Player Song Radio**: existing per-song suggestions, one-hour Redux cache and automatic queue replenishment remain unchanged.
+
+The new sections are conditional: no empty section is rendered when a feed has no usable items. The current release also records minimal listening sessions locally. Guest events stay local; only events created while signed in are eligible for authenticated cloud sync. The sync service batches idempotent writes to `public.listening_events`, enforces owner-scoped RLS, and never retroactively uploads guest events. This is event infrastructure only—not yet a cloud taste profile or ML recommendation engine.
+
+### Design constraints
+
+* Keep recommendation requests cancellable and non-blocking; playback must not depend on recommendation availability.
+* Preserve `musicApiService` fallback, stale-cache and request-deduplication behaviour.
+* Do not assume provider responses contain genre, mood or audio-feature metadata.
+* Keep guest and authenticated profiles isolated. `listeningEventStore.ts` stamps the active account at event creation; `listeningEventSyncService.ts` uploads only matching account-owned events and marks successful batches locally. The `listening_events` table uses `(user_id, event_id)` as its idempotency key and RLS binds every row to `auth.uid()`.
+* Sync is best-effort and non-blocking. It retries at app startup, sign-in and network reconnect; sign-out or account switching stops the previous account's queued batches. Apply `supabase/migrations/20261223000000_authenticated_listening_events.sql` before expecting cloud sync to succeed.
+* Keep light-theme secondary text at accessible contrast. Prefer paired classes such as `text-gray-600 dark:text-gray-400`; reserve `text-white` for dark image overlays, dark surfaces and coloured controls. The global light-theme muted-text rule intentionally preserves muted text inside known dark player surfaces.
+* Separate candidate generation, ranking and diversity as the system evolves; do not couple recommendation UI to the audio engine.
+
+See [RECOMMENDATIONS.md](./RECOMMENDATIONS.md) for the current behaviour, privacy boundaries, planned rollout and engineering acceptance criteria.
+
+
+## Recommendation taste profile
+
+The local `recommendationTasteService.ts` derives a lightweight artist-affinity profile from IndexedDB listening sessions and favourite interactions. It uses recency decay, completion, replay and early-skip signals, and exposes a confidence score based on evidence volume and distinct tracks. Low-confidence profiles preserve provider ordering. Daily Mix and Player Song Radio use the same ranking helper; radio auto-queued tracks are attributed as `radio` / `autoplay`, while manual queue navigation remains intentional. The taste profile is computed locally and is not a new Supabase profile table or an ML dependency.
+
+## CI trigger policy
+
+Automatic GitHub Actions workflows run only as a result of changes merged/pushed to `main`; pull requests and feature-branch pushes do not run pipelines. After each push to `main`, the app-version workflow increments the patch version and Android `versionCode`, updates `package.json` and `package-lock.json`, and creates a bot commit marked `[app-version-bump]`. Quality Checks, Android debug build and Calling E2E run on that version-bump commit so the generated artifacts contain the new About-screen version. The version-bump workflow ignores its own bot commit to prevent loops. Android and Calling E2E retain manual `workflow_dispatch` for intentional checks; signed release builds remain manually requested.
+
+
+### Home light/dark theme contrast contract
+
+- Every Home page state (feed, loading, offline and feed-error) is wrapped in `.home-content`, which inherits semantic foreground tokens rather than relying on the browser's default text color.
+- Home light mode uses primary `#0f172a`, secondary `#475569` and muted `#64748b` on the light surface. Dark mode switches the same tokens to light foregrounds.
+- Legacy gray/slate/zinc/neutral muted-text utilities are normalized inside Home in light mode. Ordinary white paragraph/heading/span copy is also corrected; white remains valid for buttons, colored controls and image overlays.
+- Intentional dark promotional surfaces (currently the Arcade gradient) explicitly retain a light foreground.
+- When adding Home copy, prefer paired semantic classes (for example, `text-slate-900 dark:text-slate-100` and `text-slate-600 dark:text-slate-400`). Do not rely on a fixed `text-white` or low-contrast gray utility for ordinary text.
+- The regression test `src/components/homeLightThemeContrast.test.ts` checks the Home theme contract and verifies its light foreground tokens meet WCAG AA contrast against the Home light surface.
+
+### Offline Library sorting and mobile downloads
+
+- Always normalize optional provider metadata before text comparison. Use `compareLibraryText` rather than calling `localeCompare` directly on track names or artist fields.
+- The expanded mobile player's More menu queues the current song with `downloadManager.enqueueSong(currentSong, preferredQuality)`. This persists audio and metadata to IndexedDB and updates the Library download state.
+- Keep duplicate/download-queue feedback visible and do not fall back to an ephemeral anchor download for offline playback.
+
+
+### Context-based Explorer playback queues
+
+- Use the central `playFromContext` reducer when a user intentionally starts a song from Search, Explore, an artist, an album or a playlist.
+- Replace the old queue with the selected song followed by the remaining tracks in the source collection's order. Do not include tracks before the selected item.
+- Do not dispatch `setSongs` merely because a collection page was opened; browsing must not replace the active queue.
+- Keep the selected track's resolved media data while retaining the source collection's following tracks for automatic continuation.
+
+
+### Search filter persistence
+
+- Keep the selected Search category (All, Songs, Albums, Artists or Playlists) when the query changes; typing a new query must not silently switch the user back to All.
+- Reset pagination, exhaustion and in-flight load-more state for each new query, but do not reset the category selection.
+- Keep all category tabs visible, including categories with zero matches, so users can switch filters consistently between searches.
+- Show a category-specific empty state when the selected filter has no matches.
+
+
+## Music API provider failure classification and fallback
+
+```text
+Provider request
+  ├─ Valid supported payload → normalize, cache and reset that provider's failure counter
+  ├─ HTTP 2xx with unsupported payload → classify as invalid response, do not retry or trip network breaker, try alternate provider
+  ├─ Network / timeout / retryable 5xx → bounded retry, then count provider failure and try alternate provider
+  ├─ HTTP 429 → respect Retry-After when practical; do not wait excessively in an interactive request
+  ├─ Non-retryable 4xx → do not retry or count as provider instability
+  └─ Cancellation → stop immediately without counting a provider failure
+
+Try the configured providers in priority order: primary, then secondary. Skip any provider whose circuit breaker is cooling down. If no provider supplies a valid response, serve stale cached data when available; otherwise surface the last provider error. A malformed HTTP-success response is counted in `invalidProviderResponses`, is not retried against the same host, and does not increment the network circuit breaker. The final warning explicitly says when no providers remain.
+```
+
+Malformed payloads are tracked separately through the `invalidProviderResponses` metric. Each rejected response emits a structured, value-free diagnostic containing provider, endpoint path (query values removed), HTTP status, content type, body type, top-level/nested keys, known collection lengths, approximate payload size, next provider, and attempt number. The thrown `InvalidProviderPayloadError` message also carries a compact structural summary so the search UI's existing error logger can retain useful context. Never log raw provider bodies, song titles, search terms, tokens, or arbitrary field values. These diagnostics are intended to distinguish HTML/proxy pages, changed envelopes, empty collections and unexpected schema changes without exposing user searches. They are not network failures and must never increment the provider circuit-breaker counter. Keep response validation strict: do not cache or normalize arbitrary non-empty objects as successful music results. The primary global-search endpoint uses a supported grouped schema: `data.topQuery.results`, `data.songs.results`, `data.albums.results`, `data.artists.results` and `data.playlists.results`. Validate these nested category result arrays explicitly and preserve the original response envelope for the search UI. Regression coverage lives in `src/services/musicApiService.test.ts`.
+
+
+## Visualizer performance and compatibility
+
+- New player state defaults to `visualizerStyle: 'none'`; an existing persisted visualizer choice is preserved by Redux Persist.
+- `None` does not start analyser reads or a render loop, and does not initialize Web Audio solely for visualization. If the equalizer is enabled, Web Audio may still initialize because the equalizer requires it.
+- The existing Bars style is the lightweight option and is throttled to approximately 15 rendered updates per second. Other visual styles are opt-in and target approximately 30 rendered updates per second.
+- Visualizer drawing pauses while the document is backgrounded and resumes when it becomes visible. Playback is not paused or modified by visualizer lifecycle changes.
+- Native Android Media3 playback does not currently expose its audio session to this Web Audio canvas visualizer. Native Android Visualizer API integration and device-specific performance adaptation remain separate follow-up work; do not describe the current change as native visualizer support.
+
+
+### Offline Library performance
+
+- IndexedDB schema v2 keeps the full offline playback records in `songs` and a lightweight `songLibrary` store for Library rendering. The lightweight records retain song metadata and artwork but omit the potentially large audio blob.
+- Existing v1 downloads are backfilled into `songLibrary` during the version upgrade; existing audio records remain untouched.
+- Library loads lightweight metadata only on the first Offline visit and reuses artwork object URLs while switching tabs. It refreshes the cache when the Redux downloaded-ID list changes and revokes replaced URLs or all remaining URLs on unmount.
+- Full offline records (including audio blobs) are read only when the user starts offline playback. Download and delete operations update both stores transactionally.
+- Large Favorites and Offline collections no longer run per-card Framer Motion layout/entrance animations during tab mounts. This reduces mount/layout work; it does not implement list virtualization.
+
+
+- Offline Library loading feedback: the first Offline visit shows a centered content-area spinner and “Loading downloads…” until metadata is ready. Cache refreshes keep the existing list visible and show a small non-blocking “Updating downloads…” indicator. Cached tab switches do not show a loader.

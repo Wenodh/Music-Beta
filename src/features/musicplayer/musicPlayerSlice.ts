@@ -33,7 +33,7 @@ const initialState: MusicPlayerState = {
     dailyMix: [],
     lastDailyMixUpdate: 0,
     recommendationsCache: {},
-    visualizerStyle: 'bars',
+    visualizerStyle: 'none',
     repeatMode: 'none',
     shuffle: false,
     playbackSpeed: 1.0,
@@ -80,6 +80,29 @@ const musicPlayerSlice = createSlice({
         setSearchQueryState: (state, action: PayloadAction<string>) => {
             state.searchQuery = action.payload;
         },
+        clearSearchState: (state) => {
+            state.searchedSongs = [];
+            state.searchQuery = '';
+            state.searchError = null;
+            state.isSearching = false;
+        },
+        playFromContext: (state, action: PayloadAction<{ tracks: Song[]; selectedTrackId: string; selectedSong?: Song }>) => {
+            const { tracks, selectedTrackId, selectedSong } = action.payload;
+            const uniqueTracks = tracks.filter((track, index, all) => Boolean(track?.id) && all.findIndex(candidate => candidate?.id === track.id) === index);
+            const selectedIndex = uniqueTracks.findIndex(track => track.id === selectedTrackId);
+            const selectedTrack = selectedSong || uniqueTracks[selectedIndex];
+            if (!selectedTrack) return;
+            const queue = [selectedTrack, ...(selectedIndex >= 0 ? uniqueTracks.slice(selectedIndex + 1).filter(track => track.id !== selectedTrack.id) : [])];
+            if (state.currentSong?.id === selectedTrack.id && !selectedSong) {
+                state.isPlaying = !state.isPlaying;
+                return;
+            }
+            state.songs = queue;
+            state.currentSong = formatSong(selectedTrack, state.preferredQuality);
+            state.isPlaying = true;
+            state.currentTime = 0;
+            state.recentlyPlayed = [state.currentSong, ...state.recentlyPlayed.filter(track => track.id !== selectedTrack.id)].slice(0, 20);
+        },
         playMusic: (state, action: PayloadAction<Song & { forcePlay?: boolean } | any>) => {
             const { forcePlay, ...songData } = action.payload;
             const id = songData.id;
@@ -94,8 +117,12 @@ const musicPlayerSlice = createSlice({
             if (!forcePlay && state.currentSong && state.currentSong.id === id) {
                 state.isPlaying = !state.isPlaying;
             } else {
+                const trackChanged = state.currentSong?.id !== id;
                 state.currentSong = formatSong(songData, state.preferredQuality);
                 state.isPlaying = true;
+                // A new track starts at zero; never carry the previous track's
+                // Redux position into native resume/synchronization logic.
+                if (trackChanged) state.currentTime = 0;
 
                 // Add to recently played
                 state.recentlyPlayed = [
@@ -258,8 +285,12 @@ const musicPlayerSlice = createSlice({
             const next = getNextSong(state.currentSong, state.songs, state.shuffle, state.repeatMode, isManual);
 
             if (next) {
+                const trackChanged = state.currentSong?.id !== next.id;
                 state.currentSong = formatSong(next, state.preferredQuality);
                 state.isPlaying = true;
+                // Notification/queue Next uses this reducer too; never carry the
+                // previous track's position into the newly selected media item.
+                if (trackChanged) state.currentTime = 0;
                 state.recentlyPlayed = [
                     state.currentSong,
                     ...state.recentlyPlayed.filter((s) => s.id !== state.currentSong?.id),
@@ -273,8 +304,10 @@ const musicPlayerSlice = createSlice({
             const prev = getPrevSong(state.currentSong, state.songs, state.shuffle);
 
             if (prev) {
+                const trackChanged = state.currentSong?.id !== prev.id;
                 state.currentSong = formatSong(prev, state.preferredQuality);
                 state.isPlaying = true;
+                if (trackChanged) state.currentTime = 0;
                 state.recentlyPlayed = [
                     state.currentSong,
                     ...state.recentlyPlayed.filter((s) => s.id !== state.currentSong?.id),
@@ -365,7 +398,9 @@ export const {
     setIsSearching,
     setSearchError,
     setSearchQueryState,
+    clearSearchState,
     playMusic,
+    playFromContext,
     pauseMusic,
     setCurrentSong,
     setSleepTimer,

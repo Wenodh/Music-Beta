@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAppSelector } from '../hooks/redux';
 import Slider from './Slider';
 import DailyMix from './DailyMix';
+import HomeRecommendationSections from './HomeRecommendationSections';
 import { motion } from 'framer-motion';
 import { IoCloudOffline, IoArrowForward, IoGameControllerOutline, IoRefreshOutline } from 'react-icons/io5';
 import { useNavigate } from 'react-router-dom';
@@ -248,7 +249,7 @@ const MainSection: React.FC = () => {
 
     if (isOffline) {
         return (
-            <div className="flex flex-col items-center justify-center h-[70vh] px-6 text-center">
+            <div className="home-content flex flex-col items-center justify-center h-[70vh] px-6 text-center">
                 <motion.div
                     initial={{ scale: 0.8, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
@@ -274,12 +275,12 @@ const MainSection: React.FC = () => {
 
     if (fetchError && (!data.songs || data.songs.length === 0)) {
         return (
-            <div className="flex flex-col items-center justify-center h-[60vh] px-6 text-center">
+            <div className="home-content flex flex-col items-center justify-center h-[60vh] px-6 text-center">
                 <div className="w-16 h-16 bg-red-500/10 text-red-400 rounded-full flex items-center justify-center mb-4">
                     <IoRefreshOutline size={32} />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">Music Feed Unavailable</h3>
-                <p className="text-xs text-gray-400 max-w-sm mb-6">{fetchError}</p>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Music Feed Unavailable</h3>
+                <p className="text-xs text-gray-600 dark:text-gray-400 max-w-sm mb-6">{fetchError}</p>
                 <button
                     onClick={() => setRetryTrigger(prev => prev + 1)}
                     className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-red-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-95"
@@ -292,7 +293,7 @@ const MainSection: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="flex justify-center items-center h-[60vh]">
+            <div className="home-content flex justify-center items-center h-[60vh]">
                 <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
             </div>
         );
@@ -310,7 +311,7 @@ const MainSection: React.FC = () => {
 
     const itemVariants = {
         hidden: { y: 20, opacity: 0 },
-        visible: { y: 0, opacity: 1, transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] } }
+        visible: { y: 0, opacity: 1, transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] as const } }
     };
 
     return (
@@ -318,7 +319,7 @@ const MainSection: React.FC = () => {
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="pb-32 pt-4 sm:pt-8 px-2 sm:px-4 will-change-transform contain-layout gpu-accelerated"
+            className="home-content pb-32 pt-4 sm:pt-8 px-2 sm:px-4 will-change-transform contain-layout gpu-accelerated"
         >
             {/* Stale Cache Notice Banner */}
             {isStaleData && (
@@ -341,13 +342,13 @@ const MainSection: React.FC = () => {
                         return <DailyMix key={sectionId} />;
                     case 'arcade':
                         return (
-                            <motion.div key={sectionId} {...sectionProps} onClick={() => navigate('/arcade')} className="mb-8 cursor-pointer group bg-gradient-to-r from-purple-900/30 via-pink-900/20 to-primary/20 border border-primary/30 hover:border-primary/60 p-4 sm:p-6 rounded-3xl transition-all shadow-lg flex items-center justify-between">
+                            <motion.div key={sectionId} {...sectionProps} onClick={() => navigate('/arcade')} className="home-arcade-card mb-8 cursor-pointer group bg-gradient-to-r from-purple-900/30 via-pink-900/20 to-primary/20 border border-primary/30 hover:border-primary/60 p-4 sm:p-6 rounded-3xl transition-all shadow-lg flex items-center justify-between">
                                 <div className="flex items-center gap-4 min-w-0">
                                     <div className="p-3 bg-primary/20 text-primary rounded-2xl group-hover:scale-110 transition-transform"><IoGameControllerOutline size={28} /></div>
                                     <div className="min-w-0">
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-primary">New Mini Games</span>
-                                        <h3 className="text-lg sm:text-xl font-black text-white">Vibe Arcade</h3>
-                                        <p className="text-xs text-gray-400">Play music-synced retro games while listening to your favorite songs</p>
+                                        <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">Vibe Arcade</h3>
+                                        <p className="text-xs text-slate-600 dark:text-gray-300">Play music-synced retro games while listening to your favorite songs</p>
                                     </div>
                                 </div>
                                 <button className="px-4 py-2 bg-primary hover:bg-red-600 text-white font-bold rounded-xl text-xs transition-all shadow-md shrink-0">Play</button>
@@ -381,6 +382,16 @@ const MainSection: React.FC = () => {
                         return null;
                 }
             })}
+
+            <HomeRecommendationSections
+                latestSongs={data.latestSongs}
+                trendingSongs={data.songs}
+                recentlyPlayed={recentlyPlayed || []}
+                chillPlaylists={data.chill}
+                meditationPlaylists={data.meditation}
+                workoutPlaylists={data.workout}
+                fallbackPlaylists={data.playlists}
+            />
 
         </motion.div>
     );

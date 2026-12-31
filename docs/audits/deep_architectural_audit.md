@@ -1,4 +1,8 @@
 # Vibe On — Full-Codebase Architectural & Deep Bug Audit Report
+
+> [!WARNING]
+> **Historical audit report.** Findings and line references reflect the repository at the time of the audit, not necessarily the current code. Reproduce and verify each issue before treating it as open. Current work/status: [Engineering Roadmap](../ROADMAP.md).
+
 **Date**: November 2026
 **Auditor**: Principal Software Architect & Systems Security Auditor
 **Scope**: Entire repository (`Player.tsx`, Redux slices, WebRTC/E2EE subsystems, Supabase Realtime & Postgres RLS migrations, Android Capacitor bridge, and Vibe Arcade lifecycle).

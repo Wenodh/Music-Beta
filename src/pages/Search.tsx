@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAppSelector, useAppDispatch } from '../hooks/redux';
-import { setSearchedSongs } from '../features/musicplayer/musicPlayerSlice';
+import { setSearchedSongs, clearSearchState } from '../features/musicplayer/musicPlayerSlice';
 import { musicApiService } from '../services/musicApiService';
 import { IoSearchOutline } from 'react-icons/io5';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,7 +32,6 @@ const SearchPage: React.FC = () => {
 
     useEffect(() => {
         searchQueryRef.current = searchQuery;
-        setActiveTab('all');
         setNextPages({ songs: 1, albums: 1, artists: 1, playlists: 1 });
         setExhausted({ songs: false, albums: false, artists: false, playlists: false });
         setLoadMoreError(null);
@@ -162,7 +161,7 @@ const SearchPage: React.FC = () => {
         { id: 'albums', label: 'Albums', count: albums.length },
         { id: 'artists', label: 'Artists', count: artists.length },
         { id: 'playlists', label: 'Playlists', count: playlists.length },
-    ].filter(t => t.count > 0);
+    ];
 
     return (
         <div className="pb-32 pt-4 px-2 sm:px-4">
@@ -174,7 +173,7 @@ const SearchPage: React.FC = () => {
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                         {Array.from({ length: 10 }).map((_, i) => (
-                            <div key={i} className="flex flex-col gap-3 p-3 rounded-2xl bg-white/5 border border-white/5 animate-pulse">
+                            <div key={i} className="flex flex-col gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/5 animate-pulse">
                                 <div className="w-full aspect-square rounded-xl bg-gray-200/20 dark:bg-neutral-800/60" />
                                 <div className="h-4 w-3/4 bg-gray-200/20 dark:bg-neutral-800/60 rounded" />
                                 <div className="h-3 w-1/2 bg-gray-200/20 dark:bg-neutral-800/60 rounded" />
@@ -188,21 +187,13 @@ const SearchPage: React.FC = () => {
                         <IoSearchOutline size={32} />
                     </div>
                     <h3 className="text-xl font-bold mb-2">Search Error</h3>
-                    <p className="text-sm text-gray-400 max-w-sm mb-6">{searchError}</p>
-                    {searchQuery && (
-                        <button
-                            onClick={() => {
-                                const input = document.querySelector('input[type="text"]') as HTMLInputElement;
-                                if (input) {
-                                    input.focus();
-                                    input.dispatchEvent(new Event('input', { bubbles: true }));
-                                }
-                            }}
-                            className="px-6 py-2.5 bg-primary text-white text-xs font-bold rounded-xl shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all"
-                        >
-                            Retry Search
-                        </button>
-                    )}
+                    <p className="text-sm text-gray-600 dark:text-gray-400 max-w-sm mb-6">{searchError}</p>
+                    <button
+                        onClick={() => dispatch(clearSearchState())}
+                        className="px-6 py-2.5 bg-primary text-white text-xs font-bold rounded-xl shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all"
+                    >
+                        Clear Search
+                    </button>
                 </div>
             ) : !hasResults ? (
                 <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
@@ -231,7 +222,7 @@ const SearchPage: React.FC = () => {
                 </div>
             ) : (
                 <div>
-                    <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-4 mb-4 border-b border-white/10">
+                    <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-4 mb-4 border-b border-gray-200 dark:border-white/10">
                         {tabs.map((tab) => (
                             <button
                                 key={tab.id}
@@ -242,7 +233,7 @@ const SearchPage: React.FC = () => {
                                 className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
                                     activeTab === tab.id
                                         ? 'bg-primary text-white shadow-lg'
-                                        : 'bg-white/10 text-gray-400 hover:text-white hover:bg-white/15'
+                                        : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-white/15'
                                 }`}
                             >
                                 {tab.label} ({tab.count})
@@ -263,8 +254,8 @@ const SearchPage: React.FC = () => {
                                 return (
                                     <div
                                         key={song.id}
-                                        onClick={() => playSearchSong(song)}
-                                        className={`cursor-pointer group bg-white/5 hover:bg-white/10 p-3 rounded-2xl border border-white/5 hover:border-primary/40 transition-all relative ${
+                                        onClick={() => playSearchSong(song, songs)}
+                                        className={`cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all relative ${
                                             isLoadingThisSong ? 'ring-2 ring-primary/80 opacity-90' : ''
                                         }`}
                                     >
@@ -288,8 +279,8 @@ const SearchPage: React.FC = () => {
                                                 )}
                                             </div>
                                         </div>
-                                        <p className="text-xs font-bold text-white truncate">{decodeHtmlEntities(song.name || song.title)}</p>
-                                        <p className="text-[10px] text-gray-400 truncate mt-0.5">{decodeHtmlEntities(song.primaryArtists || song.singers || song.artist || '')}</p>
+                                        <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{decodeHtmlEntities(song.name || song.title)}</p>
+                                        <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-0.5">{decodeHtmlEntities(song.primaryArtists || song.singers || song.artist || '')}</p>
                                     </div>
                                 );
                             })}
@@ -298,7 +289,7 @@ const SearchPage: React.FC = () => {
                                 <div
                                     key={album.id}
                                     onClick={() => navigate(`/albums/${album.id}`)}
-                                    className="cursor-pointer group bg-white/5 hover:bg-white/10 p-3 rounded-2xl border border-white/5 hover:border-primary/40 transition-all"
+                                    className="cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all"
                                 >
                                     <div className="relative aspect-square mb-2.5 overflow-hidden rounded-xl">
                                         <img
@@ -307,8 +298,8 @@ const SearchPage: React.FC = () => {
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                         />
                                     </div>
-                                    <p className="text-xs font-bold text-white truncate">{decodeHtmlEntities(album.name)}</p>
-                                    <p className="text-[10px] text-gray-400 truncate mt-0.5">Album • {decodeHtmlEntities(album.artist)}</p>
+                                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{decodeHtmlEntities(album.name)}</p>
+                                    <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-0.5">Album • {decodeHtmlEntities(album.artist)}</p>
                                 </div>
                             ))}
 
@@ -316,7 +307,7 @@ const SearchPage: React.FC = () => {
                                 <div
                                     key={artist.id}
                                     onClick={() => navigate(`/artists/${artist.id}`)}
-                                    className="cursor-pointer group bg-white/5 hover:bg-white/10 p-3 rounded-2xl border border-white/5 hover:border-primary/40 transition-all flex flex-col items-center text-center"
+                                    className="cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all flex flex-col items-center text-center"
                                 >
                                     <div className="relative aspect-square mb-2.5 overflow-hidden rounded-full w-24 h-24 ring-2 ring-primary/10">
                                         <img
@@ -325,9 +316,9 @@ const SearchPage: React.FC = () => {
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                         />
                                     </div>
-                                    <p className="text-xs font-bold text-white truncate w-full">{decodeHtmlEntities(artist.name)}</p>
-                                    <p className="text-[10px] text-gray-400 truncate mt-0.5 uppercase tracking-wider">{artist.role || artist.category || 'Artist'}{artist.followerCount ? ` • ${Number(artist.followerCount).toLocaleString()} followers` : ''}</p>
-                                    {artist.description && <p className="text-[10px] text-gray-500 line-clamp-2 mt-1">{decodeHtmlEntities(artist.description)}</p>}
+                                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate w-full">{decodeHtmlEntities(artist.name)}</p>
+                                    <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-0.5 uppercase tracking-wider">{artist.role || artist.category || 'Artist'}{artist.followerCount ? ` • ${Number(artist.followerCount).toLocaleString()} followers` : ''}</p>
+                                    {artist.description && <p className="text-[10px] text-gray-600 dark:text-gray-400 line-clamp-2 mt-1">{decodeHtmlEntities(artist.description)}</p>}
                                 </div>
                             ))}
 
@@ -335,7 +326,7 @@ const SearchPage: React.FC = () => {
                                 <div
                                     key={playlist.id}
                                     onClick={() => navigate(`/playlists/${playlist.id}`)}
-                                    className="cursor-pointer group bg-white/5 hover:bg-white/10 p-3 rounded-2xl border border-white/5 hover:border-primary/40 transition-all"
+                                    className="cursor-pointer group bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 p-3 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 transition-all"
                                 >
                                     <div className="relative aspect-square mb-2.5 overflow-hidden rounded-xl">
                                         <img
@@ -344,10 +335,17 @@ const SearchPage: React.FC = () => {
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                         />
                                     </div>
-                                    <p className="text-xs font-bold text-white truncate">{decodeHtmlEntities(playlist.name)}</p>
-                                    <p className="text-[10px] text-gray-400 truncate mt-0.5">Playlist</p>
+                                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{decodeHtmlEntities(playlist.name)}</p>
+                                    <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-0.5">Playlist</p>
                                 </div>
                             ))}
+                            {activeTab !== 'all' && (activeTab === 'songs' ? songs : activeTab === 'albums' ? albums : activeTab === 'artists' ? artists : playlists).length === 0 && (
+                                <div className="col-span-full flex flex-col items-center justify-center py-12 px-4 text-center">
+                                    <IoSearchOutline size={28} className="text-gray-400 mb-3" />
+                                    <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-200">No {activeTab} found</h3>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Try another search while keeping the {activeTab} filter, or choose All to see every category.</p>
+                                </div>
+                            )}
                         </motion.div>
                     </AnimatePresence>
                     {searchQuery && loadMoreCategories.length > 0 && (
@@ -355,7 +353,7 @@ const SearchPage: React.FC = () => {
                             <button
                                 disabled={loadingMore}
                                 onClick={handleShowMore}
-                                className="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-primary/20 border border-white/10 text-sm font-bold disabled:opacity-50"
+                                className="px-6 py-2.5 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-primary/20 border border-gray-200 dark:border-white/10 text-sm font-bold disabled:opacity-50"
                             >
                                 {loadingMore ? 'Loading…' : 'Show more'}
                             </button>

@@ -3,10 +3,13 @@ export interface Song {
     name: string;
     title?: string;
     duration: string | number;
-    image: string | { url: string; quality: string }[];
+    image: string | { url: string; link?: string; quality: string }[];
     music?: string | { url: string; quality: string }[];
     downloadUrl: string | { url: string; quality: string }[];
     primaryArtists: string;
+    /** Optional provider-normalized aliases used by profile and export views. */
+    artist?: string;
+    language?: string;
     albumId?: string;
     album?: {
         id: string;
@@ -46,7 +49,7 @@ export interface MusicPlayerState {
             timestamp: number;
         };
     };
-    visualizerStyle: 'bars' | 'waveform' | 'particles' | 'circular' | 'pixel';
+    visualizerStyle: 'none' | 'bars' | 'waveform' | 'particles' | 'circular' | 'pixel';
     repeatMode: 'none' | 'all' | 'one';
     shuffle: boolean;
     playbackSpeed: 0.75 | 1.0 | 1.25 | 1.5 | 2.0;

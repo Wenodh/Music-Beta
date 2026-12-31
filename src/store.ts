@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER } from 'redux-persist';
 import { persistStore, persistReducer, createTransform } from 'redux-persist';
 import storage from 'redux-persist/lib/storage'; // Use local storage for persistence
 import { combineReducers } from '@reduxjs/toolkit';
@@ -151,7 +152,10 @@ export const store = configureStore({
     reducer: persistedReducer,
     middleware: (getDefaultMiddleware) =>
         getDefaultMiddleware({
-            serializableCheck: false,
+            serializableCheck: {
+                // redux-persist dispatches lifecycle actions whose payloads are intentionally non-serializable.
+                ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+            },
         }).prepend(settingsListener.middleware, historyListener.middleware),
 });
 

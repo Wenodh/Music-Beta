@@ -457,8 +457,8 @@ export class GuestSessionService {
             const isValidSig = await cryptoObj.subtle.verify(
                 { name: 'ECDSA', hash: { name: 'SHA-256' } },
                 publicKey,
-                signatureBytes,
-                payloadBytes
+                signatureBytes as unknown as BufferSource,
+                payloadBytes as unknown as BufferSource
             );
 
             if (!isValidSig) {

@@ -18,6 +18,8 @@ export interface PendingMessageDelivery {
     attempts: number;
     nextAttemptAt: number;
     lastError?: string;
+    /** Permanently deferred until the contact explicitly verifies their identity. */
+    blocked?: boolean;
 }
 
 export interface DirectMessage {
@@ -60,7 +62,13 @@ export interface StoredCryptoKey {
     fingerprint?: string; // SHA-256 hex fingerprint of canonical JWK
     verificationStatus?: 'unverified' | 'verified' | 'key_changed';
     previousFingerprints?: string[]; // Audit history of rotated keys
-    privateKeyJwk?: JsonWebKey; // Only stored for local identity
+    /** Non-extractable Web Crypto private key, structured-cloned by IndexedDB. */
+    privateKey?: CryptoKey;
+    /** Legacy exportable private key; read only for one-time migration. */
+    privateKeyJwk?: JsonWebKey;
+    /** Candidate key is kept separate until the user verifies its fingerprint. */
+    pendingPublicKeyJwk?: JsonWebKey;
+    pendingFingerprint?: string;
     createdAt: number;
     updatedAt: number;
 }
@@ -219,6 +227,36 @@ export const getPendingMessageDeliveriesLocal = async (senderId: string): Promis
 export const removePendingMessageDeliveryLocal = async (messageId: string): Promise<void> => {
     const db = await getDB();
     await db.delete('outbox', messageId);
+};
+
+export const blockPendingMessageDeliveryLocal = async (messageId: string, reason: string): Promise<void> => {
+    const db = await getDB();
+    const tx = db.transaction('outbox', 'readwrite');
+    const record = await tx.store.get(messageId);
+    if (record) {
+        await tx.store.put({
+            ...record,
+            blocked: true,
+            updatedAt: Date.now(),
+            nextAttemptAt: Number.MAX_SAFE_INTEGER,
+            lastError: reason.slice(0, 240),
+        });
+    }
+    await tx.done;
+};
+
+export const unblockPendingMessageDeliveriesForFriendLocal = async (friendId: string): Promise<void> => {
+    const db = await getDB();
+    const tx = db.transaction('outbox', 'readwrite');
+    const keys = await tx.store.index('by-friend').getAllKeys(friendId);
+    const now = Date.now();
+    for (const key of keys) {
+        const record = await tx.store.get(key);
+        if (record?.blocked) {
+            await tx.store.put({ ...record, blocked: false, updatedAt: now, nextAttemptAt: now, lastError: undefined });
+        }
+    }
+    await tx.done;
 };
 
 export const removePendingMessageDeliveriesForFriendLocal = async (friendId: string): Promise<void> => {

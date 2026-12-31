@@ -53,7 +53,9 @@ export default defineConfig({
         tailwindcss(),
         react(),
         VitePWA({
-            registerType: 'autoUpdate',
+            // Keep a waiting worker until playback and calls are idle.
+            registerType: 'prompt',
+            injectRegister: null,
             includeAssets: [
                 'ios/60.png',
                 'ios/180.png',

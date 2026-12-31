@@ -7,6 +7,9 @@ describe('Phase 4 SQL Migrations & Schema Audit Tests', () => {
     const rollbackPath = path.resolve(__dirname, '../../../../supabase/migrations/20261104000000_phase_4_social_experience_rollback.sql');
     const authorityMigrationPath = path.resolve(__dirname, '../../../../supabase/migrations/20261124000000_harden_room_authority.sql');
     const authorityRollbackPath = path.resolve(__dirname, '../../../../supabase/migrations/20261124000000_harden_room_authority_rollback.sql');
+    const phase1RoomHardeningPath = path.resolve(__dirname, '../../../../supabase/migrations/20261213000000_harden_room_moderator_membership.sql');
+    const phase1TurnHardeningPath = path.resolve(__dirname, '../../../../supabase/migrations/20261213000001_harden_turn_credentials.sql');
+    const turnFunctionPath = path.resolve(__dirname, '../../../../supabase/functions/get-ice-servers/index.ts');
 
     it('should verify migration file exists and is non-empty', () => {
         expect(fs.existsSync(migrationPath)).toBe(true);
@@ -89,4 +92,26 @@ describe('Phase 4 SQL Migrations & Schema Audit Tests', () => {
         expect(content).toContain('GRANT EXECUTE ON FUNCTION public.moderate_room_participant');
         expect(fs.existsSync(authorityRollbackPath)).toBe(true);
     });
+    it('prevents departed room hosts and co-hosts from restoring privileges through direct row updates', () => {
+        const content = fs.readFileSync(phase1RoomHardeningPath, 'utf8');
+        expect(content).toContain("status IN ('joined', 'reconnecting', 'muted')");
+        expect(content).toContain('public.is_room_member(r.room_code)');
+        expect(content).toContain('public.is_room_host(room_code)');
+        expect(content).toContain('CREATE POLICY "Host can delete or close room"');
+        expect(content).toContain('CREATE POLICY "Users or host can update participant state"');
+        expect(content).toContain('Only an active host or co-host can moderate this room');
+        expect(content).toContain('Only an active host or co-host can mute room chat');
+    });
+
+    it('rate-limits TURN credential issuance without exposing shared public relay credentials', () => {
+        const migration = fs.readFileSync(phase1TurnHardeningPath, 'utf8');
+        const edgeFunction = fs.readFileSync(turnFunctionPath, 'utf8');
+        expect(migration).toContain('public.turn_credential_rate_limits');
+        expect(migration).toContain('public.consume_turn_credential_quota');
+        expect(migration).toContain('TO service_role');
+        expect(edgeFunction).toContain('consume_turn_credential_quota');
+        expect(edgeFunction).toContain('ttlSeconds = 60 * 60');
+        expect(edgeFunction).not.toContain('openrelay.metered.ca');
+    });
+
 });

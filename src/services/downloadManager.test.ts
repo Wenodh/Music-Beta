@@ -150,6 +150,36 @@ describe('DownloadManagerService', () => {
         });
     });
 
+    describe('Storage-aware downloads', () => {
+        it('rejects a download before buffering when remaining quota is insufficient', async () => {
+            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn().mockResolvedValue({ quota: 100, usage: 90 }) }, configurable: true });
+            global.fetch = vi.fn().mockResolvedValue(new Response('audio-data', {
+                status: 200,
+                headers: { 'content-length': '50', 'content-type': 'audio/mpeg' },
+            }));
+
+            await manager.enqueueSong(sampleSong2);
+            await vi.waitFor(() => expect(manager.getJob('song-2')?.status).toBe('failed'));
+            expect(manager.getJob('song-2')?.error).toContain('Not enough device storage');
+            // The permanent preflight failure must not retry or fetch artwork.
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+
+        });
+
+        it('continues when browser storage estimates are unavailable', async () => {
+            Object.defineProperty(navigator, 'storage', { value: { estimate: vi.fn().mockResolvedValue({}) }, configurable: true });
+            global.fetch = vi.fn()
+                .mockResolvedValueOnce(new Response('audio-data', {
+                    status: 200,
+                    headers: { 'content-length': '10', 'content-type': 'audio/mpeg' },
+                }))
+                .mockResolvedValueOnce(new Response(new Blob(['cover']), { status: 200 }));
+
+            await manager.enqueueSong(sampleSong2);
+            await vi.waitFor(() => expect(manager.getJob('song-2')?.status).toBe('completed'));
+        });
+    });
+
     describe('Download timeouts', () => {
         it('fails a stalled download after bounded timeout retries', async () => {
             vi.useFakeTimers();

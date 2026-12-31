@@ -1,5 +1,9 @@
 # Privacy Policy for Vibe On 🛡️
 
+> [!CAUTION]
+> **Draft only — not approved legal text.** Confirm actual data collection, processors, retention, contact details and jurisdictional requirements before publishing. Current implementation notes: [Engineering Roadmap](ROADMAP.md).
+
+
 **Effective Date:** March 30, 2025
 **Last Updated:** March 30, 2025
 
