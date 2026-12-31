@@ -328,3 +328,20 @@ sequenceDiagram
 - [ ] Implement native Media3 audio-session visualizer integration separately if native visualizer effects are still required; the current canvas visualizer is Web Audio-based and does not receive Media3 audio-session data.
 
 **Performance boundary:** `None` disables visualizer work; it does not disable the equalizer. Bars is the lightweight visual option. No automatic hardware-tier detection is introduced until representative device profiling establishes reliable thresholds.
+
+
+## ⚡ Library tab-switch performance — 31 Dec 2026
+
+<kbd>Implementation: committed to PR #148</kbd> <kbd>Automated validation: pending</kbd> <kbd>Device profiling: pending</kbd>
+
+- [x] Add an IndexedDB v2 lightweight `songLibrary` store that excludes audio blobs from Library reads.
+- [x] Backfill metadata for existing v1 downloads during the IndexedDB upgrade without deleting or rewriting their audio records.
+- [x] Keep lightweight offline metadata and artwork object URLs cached across Favorites ↔ Offline tab switches.
+- [x] Refresh the metadata cache when the downloaded-ID list changes; revoke replaced artwork URLs and clean up on unmount.
+- [x] Load full offline records only when playback is requested, preserving the existing playback queue contract.
+- [x] Remove per-card Framer Motion layout and entrance animations from Favorites and Offline collections.
+- [ ] Run unit tests, lint, typecheck and production build on the current PR head.
+- [ ] Validate first Offline entry, repeated tab switching, downloads/removals and offline playback on Android and web.
+- [ ] Profile large Libraries; consider list virtualization only if device measurements show it is still needed.
+
+**Expected behavior:** after the first Offline load, switching between Favorites and Offline should reuse cached metadata and artwork rather than repeatedly cloning audio blobs from IndexedDB or recreating every artwork URL. New downloads and removals remain reflected in the Offline list.
